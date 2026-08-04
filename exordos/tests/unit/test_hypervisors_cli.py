@@ -711,7 +711,9 @@ class TestInitCmdRegistration:
             )
 
         assert result.exit_code == 0, result.output
-        rawstor_mock.assert_called_once_with(["librawstor", "rawstor-ost"], True)
+        rawstor_mock.assert_called_once_with(
+            ["librawstor", "rawstor-ost", "python-rawstor"], True
+        )
 
     def test_without_with_rawstor_skips_rawstor_install(self) -> None:
         runner = CliRunner()
@@ -956,7 +958,7 @@ class TestAgentSetup:
             mock.call(
                 ["sudo", "chown", getpass.getuser(), str(tmp_path / "agent-home")]
             ),
-            mock.call(["python3", "-m", "venv", venv_path]),
+            mock.call(["python3", "-m", "venv", "--system-site-packages", venv_path]),
             mock.call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
             mock.call(
                 [
@@ -989,7 +991,7 @@ class TestAgentSetup:
             mock.call(
                 ["sudo", "chown", getpass.getuser(), str(tmp_path / "agent-home")]
             ),
-            mock.call(["python3", "-m", "venv", venv_path]),
+            mock.call(["python3", "-m", "venv", "--system-site-packages", venv_path]),
             mock.call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
         ]
 
@@ -1084,16 +1086,16 @@ class TestInstallRawstorPackages:
             hv_commands.install_rawstor_packages(["librawstor", "rawstor-ost"])
 
         assert run_mock.call_args_list == [
-            mock_call(["mkdir", "-p", deb_dir], sudo=False),
-            mock_call(
+            mock.call(["mkdir", "-p", deb_dir], sudo=False),
+            mock.call(
                 ["wget", f"{base_url}/librawstor_{version}_amd64.deb", "-P", deb_dir],
                 sudo=False,
             ),
-            mock_call(
+            mock.call(
                 ["wget", f"{base_url}/rawstor-ost_{version}_amd64.deb", "-P", deb_dir],
                 sudo=False,
             ),
-            mock_call(
+            mock.call(
                 [
                     "dpkg",
                     "-i",
@@ -1102,7 +1104,7 @@ class TestInstallRawstorPackages:
                 ],
                 sudo=False,
             ),
-            mock_call(
+            mock.call(
                 ["apt-get", "install", "-f", "-y"],
                 env=dict(DEBIAN_FRONTEND="noninteractive"),
                 sudo=False,
