@@ -329,10 +329,10 @@ def _ordered_body(*args: str) -> dict:
         mock.patch.object(commands, "show_data"),
         mock.patch.object(commands.base_client, "add_entity") as add_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.add_cmd,
             ["--name", "realm", "--admin-password", "secret", *args],
-            obj=SimpleNamespace(auth_data={}, cfg={}),
+            obj=types.SimpleNamespace(auth_data={}, cfg={}),
         )
 
     assert result.exit_code == 0, result.output

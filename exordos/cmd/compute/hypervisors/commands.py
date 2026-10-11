@@ -1537,13 +1537,13 @@ def _serve_pool_overlay(
     client: tp.Any,
     pool_uuid: sys_uuid.UUID | str,
     agent_uuid: sys_uuid.UUID | str,
-    log: ClickLogger,
+    log: logger.ClickLogger,
 ) -> None:
     """Point a machine pool at the agent that wires its guests' overlay ports."""
     # Pointing a pool at this agent *is* the statement that its guests are
     # wired by the SDN: they have to be plugged into the OVS integration
     # bridge for the agent to find them at all. Setting `ovs` here keeps
-    # the two from disagreeing — an agent that waits for guests that
+    # the two from disagreeing - an agent that waits for guests that
     # libvirt put on a Linux bridge is a silent dead end.
     pool = base_client.get_entity(client, ENTITY_COLLECTION, str(pool_uuid))
     driver_spec = dict(pool.get("driver_spec") or {})
@@ -1562,7 +1562,7 @@ def _serve_pool_overlay(
 
 def _init_sdn(
     ctx: click.Context,
-    log: ClickLogger,
+    log: logger.ClickLogger,
     pool_ref: str,
     agent_name: str,
     connector: str,
@@ -1592,7 +1592,7 @@ def _init_sdn(
         str(spec.get("node"))
     ) == sys_uuid.UUID(local_agent_node_uuid()):
         local_node = spec["node"]
-        core_host = urlparse(ctx.obj.auth_data["endpoint"]).hostname
+        core_host = parse.urlparse(ctx.obj.auth_data["endpoint"]).hostname
         target = resolve_agent_install_target(
             agent_name=agent_name,
             orch_endpoint=f"http://{core_host}:{ORCH_API_PORT}",
@@ -1704,7 +1704,7 @@ def register_agent_cmd(
     """Create the agent's node in the core, fetch its encryption key and
     write it where the local universal agent expects it."""
     client = base_client.get_user_api_client(ctx.obj.auth_data)
-    log = ClickLogger()
+    log = logger.ClickLogger()
     if key_path is None:
         # Never the host agent's own key: `hypervisors init` registers that
         # one under another node uuid, and overwriting it unregisters the host.
