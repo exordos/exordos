@@ -6,9 +6,9 @@ Manage subnets in the Exordos installation
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets [OPTIONS] COMMAND [ARGS]...                                                                                                                                                                                                                                                
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets [OPTIONS] COMMAND [ARGS]...
+
 ```
 
 ## Options
@@ -23,7 +23,7 @@ Manage subnets in the Exordos installation
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets [OPTIONS] COMMAND [ARGS]...                                                                                                                                                                                                                                                
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets [OPTIONS] COMMAND [ARGS]...
+
 ```

@@ -6,9 +6,9 @@ Initialize hypervisor
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos compute hypervisors init [OPTIONS]                                                                                                                                                                                                                                                         
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos compute hypervisors init [OPTIONS]
+
 ```
 
 ## Options
@@ -218,7 +218,7 @@ Initialize hypervisor
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos compute hypervisors init [OPTIONS]                                                                                                                                                                                                                                                         
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos compute hypervisors init [OPTIONS]
+
 ```

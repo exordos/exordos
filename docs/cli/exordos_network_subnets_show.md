@@ -6,9 +6,9 @@ Show subnet
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets show [OPTIONS] UUID                                                                                                                                                                                                                                                        
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets show [OPTIONS] UUID
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Show subnet
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets show [OPTIONS] UUID                                                                                                                                                                                                                                                        
-                                                                                                                                                                                                                                                                                                           
- Show subnet                                                                                                                                                                                                                                                                                               
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets show [OPTIONS] UUID
+
+ Show subnet
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --output  -o  [json|html|table|yaml]  the output format, defaults to table                                                                                                                                                                                                                              │
 │ --help                                Show this message and exit.                                                                                                                                                                                                                                       │

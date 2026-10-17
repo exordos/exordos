@@ -6,9 +6,9 @@ Manage network_functions in the Exordos installation
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network nfs [OPTIONS] COMMAND [ARGS]...                                                                                                                                                                                                                                                    
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network nfs [OPTIONS] COMMAND [ARGS]...
+
 ```
 
 ## Options
@@ -23,7 +23,7 @@ Manage network_functions in the Exordos installation
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network nfs [OPTIONS] COMMAND [ARGS]...                                                                                                                                                                                                                                                    
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network nfs [OPTIONS] COMMAND [ARGS]...
+
 ```

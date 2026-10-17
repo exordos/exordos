@@ -6,9 +6,9 @@ Delete address
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network addresses delete [OPTIONS] UUID...                                                                                                                                                                                                                                                 
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network addresses delete [OPTIONS] UUID...
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Delete address
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network addresses delete [OPTIONS] UUID...                                                                                                                                                                                                                                                 
-                                                                                                                                                                                                                                                                                                           
- Delete address                                                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network addresses delete [OPTIONS] UUID...
+
+ Delete address
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --yes   -y  Automatically answer yes for all questions                                                                                                                                                                                                                                                  │
 │ --help      Show this message and exit.                                                                                                                                                                                                                                                                 │

@@ -6,9 +6,9 @@ Delete network
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network networks delete [OPTIONS] UUID...                                                                                                                                                                                                                                                  
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network networks delete [OPTIONS] UUID...
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Delete network
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network networks delete [OPTIONS] UUID...                                                                                                                                                                                                                                                  
-                                                                                                                                                                                                                                                                                                           
- Delete network                                                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network networks delete [OPTIONS] UUID...
+
+ Delete network
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --yes   -y  Automatically answer yes for all questions                                                                                                                                                                                                                                                  │
 │ --help      Show this message and exit.                                                                                                                                                                                                                                                                 │

@@ -13,6 +13,14 @@ Update a port's requested addresses and toggles
 
 ## Options
 
+* `output`:
+    * Type: choice
+    * Default: `table`
+    * Usage: `--output
+-o`
+
+  Output format; JSON prints one resource object (an array for bulk creation).
+
 * `port` (REQUIRED):
     * Type: text
     * Default: `sentinel.unset`
@@ -52,13 +60,6 @@ Update a port's requested addresses and toggles
     * Usage: `--dns`
 
   Serve host-local DNS
-
-* `network_identity`:
-    * Type: boolean
-    * Default: `none`
-    * Usage: `--network-identity`
-
-  Belong to the network's default identity group
 
 * `help`:
     * Type: boolean

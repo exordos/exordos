@@ -6,9 +6,9 @@ Show security_group
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network security-groups show [OPTIONS] UUID                                                                                                                                                                                                                                                
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network security-groups show [OPTIONS] UUID
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Show security_group
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network security-groups show [OPTIONS] UUID                                                                                                                                                                                                                                                
-                                                                                                                                                                                                                                                                                                           
- Show security_group                                                                                                                                                                                                                                                                                       
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network security-groups show [OPTIONS] UUID
+
+ Show security_group
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --output  -o  [json|html|table|yaml]  the output format, defaults to table                                                                                                                                                                                                                              │
 │ --help                                Show this message and exit.                                                                                                                                                                                                                                       │

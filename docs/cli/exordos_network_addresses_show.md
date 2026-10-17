@@ -6,9 +6,9 @@ Show address
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network addresses show [OPTIONS] UUID                                                                                                                                                                                                                                                      
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network addresses show [OPTIONS] UUID
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Show address
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network addresses show [OPTIONS] UUID                                                                                                                                                                                                                                                      
-                                                                                                                                                                                                                                                                                                           
- Show address                                                                                                                                                                                                                                                                                              
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network addresses show [OPTIONS] UUID
+
+ Show address
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --output  -o  [json|html|table|yaml]  the output format, defaults to table                                                                                                                                                                                                                              │
 │ --help                                Show this message and exit.                                                                                                                                                                                                                                       │

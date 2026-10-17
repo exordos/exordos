@@ -6,9 +6,9 @@ Register a universal-agent node in the core and install its encryption key local
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos compute hypervisors register-agent [OPTIONS]                                                                                                                                                                                                                                               
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos compute hypervisors register-agent [OPTIONS]
+
 ```
 
 ## Options
@@ -67,7 +67,7 @@ Register a universal-agent node in the core and install its encryption key local
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos compute hypervisors register-agent [OPTIONS]                                                                                                                                                                                                                                               
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos compute hypervisors register-agent [OPTIONS]
+
 ```

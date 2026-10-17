@@ -6,9 +6,9 @@ Show network_function
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network nfs show [OPTIONS] UUID                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network nfs show [OPTIONS] UUID
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Show network_function
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network nfs show [OPTIONS] UUID                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
- Show network_function                                                                                                                                                                                                                                                                                     
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network nfs show [OPTIONS] UUID
+
+ Show network_function
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --output  -o  [json|html|table|yaml]  the output format, defaults to table                                                                                                                                                                                                                              │
 │ --help                                Show this message and exit.                                                                                                                                                                                                                                       │

@@ -13,6 +13,14 @@ Add a new security group
 
 ## Options
 
+* `output`:
+    * Type: choice
+    * Default: `table`
+    * Usage: `--output
+-o`
+
+  Output format; JSON prints one resource object (an array for bulk creation).
+
 * `uuid`:
     * Type: uuid
     * Default: `none`

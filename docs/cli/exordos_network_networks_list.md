@@ -6,9 +6,9 @@ List networks
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network networks list [OPTIONS]                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network networks list [OPTIONS]
+
 ```
 
 ## Options
@@ -61,11 +61,11 @@ List networks
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network networks list [OPTIONS]                                                                                                                                                                                                                                                            
-                                                                                                                                                                                                                                                                                                           
- List networks                                                                                                                                                                                                                                                                                             
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network networks list [OPTIONS]
+
+ List networks
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --filters   -f  TEXT                    Additional filters to pass to the api. The format is 'key=value'. For example: --f parent=11111111-1111-1111-1111-11111111111 --filters status=NEW                                                                                                              │
 │ --fields        TEXT                    fields to show, defaults to all, for example: --fields name --fields status                                                                                                                                                                                     │

@@ -6,9 +6,9 @@ Show port
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network ports show [OPTIONS] UUID                                                                                                                                                                                                                                                          
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network ports show [OPTIONS] UUID
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Show port
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network ports show [OPTIONS] UUID                                                                                                                                                                                                                                                          
-                                                                                                                                                                                                                                                                                                           
- Show port                                                                                                                                                                                                                                                                                                 
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network ports show [OPTIONS] UUID
+
+ Show port
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --output  -o  [json|html|table|yaml]  the output format, defaults to table                                                                                                                                                                                                                              │
 │ --help                                Show this message and exit.                                                                                                                                                                                                                                       │

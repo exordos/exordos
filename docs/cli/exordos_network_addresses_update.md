@@ -13,6 +13,14 @@ Associate or disassociate a floating address
 
 ## Options
 
+* `output`:
+    * Type: choice
+    * Default: `table`
+    * Usage: `--output
+-o`
+
+  Output format; JSON prints one resource object (an array for bulk creation).
+
 * `address` (REQUIRED):
     * Type: text
     * Default: `sentinel.unset`

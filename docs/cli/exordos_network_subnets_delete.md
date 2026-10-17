@@ -6,9 +6,9 @@ Delete subnet
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets delete [OPTIONS] UUID...                                                                                                                                                                                                                                                   
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets delete [OPTIONS] UUID...
+
 ```
 
 ## Options
@@ -36,11 +36,11 @@ Delete subnet
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos network subnets delete [OPTIONS] UUID...                                                                                                                                                                                                                                                   
-                                                                                                                                                                                                                                                                                                           
- Delete subnet                                                                                                                                                                                                                                                                                             
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos network subnets delete [OPTIONS] UUID...
+
+ Delete subnet
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --yes   -y  Automatically answer yes for all questions                                                                                                                                                                                                                                                  │
 │ --help      Show this message and exit.                                                                                                                                                                                                                                                                 │
