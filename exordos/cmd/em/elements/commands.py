@@ -195,6 +195,20 @@ def _get_repo_uuid(element: dict[str, tp.Any]) -> str | None:
     return None
 
 
+def _parse_element_version(
+    element: dict[str, tp.Any], installed: bool = False
+) -> packaging_version.Version:
+    try:
+        return packaging_version.parse(element["version"])
+    except packaging_version.InvalidVersion as exc:
+        kind = "installed" if installed else "repository"
+        raise click.ClickException(
+            f"Invalid version {element['version']!r} for {kind} element "
+            f"'{element['name']}' (UUID: {element.get('uuid') or 'unknown'}, "
+            f"repository: {element.get('repository') or 'unknown'})"
+        ) from exc
+
+
 def _get_sort_key(
     element: dict[str, tp.Any], repo_priorities: dict[str, int]
 ) -> tuple[int, packaging_version.Version]:
@@ -215,7 +229,7 @@ def _get_sort_key(
     repo_uuid = _get_repo_uuid(element)
     repo_priority = repo_priorities.get(repo_uuid, 0) if repo_uuid else 0
 
-    return (repo_priority, packaging_version.parse(element["version"]))
+    return (repo_priority, _parse_element_version(element))
 
 
 def _select_element_by_name(
@@ -298,10 +312,11 @@ def _select_element_by_name(
             )
 
     if newer_than is not None:
-        installed = packaging_version.parse(newer_than)
-        elements = [
-            e for e in elements if packaging_version.parse(e["version"]) > installed
-        ]
+        installed = _parse_element_version(
+            {"name": name, "version": newer_than, "uuid": exclude_uuid},
+            installed=True,
+        )
+        elements = [e for e in elements if _parse_element_version(e) > installed]
         if not elements:
             return None
 
@@ -339,7 +354,7 @@ def _select_element_by_name(
 
     candidates = sorted(
         by_version.values(),
-        key=lambda e: packaging_version.parse(e["version"]),
+        key=_parse_element_version,
         reverse=True,
     )
     choices = [
