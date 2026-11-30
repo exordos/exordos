@@ -560,6 +560,55 @@ def test_update_cmd_dev_without_development_versions() -> None:
             commands._select_element_by_name(mock.Mock(), "empty", None, dev=True)
 
 
+@pytest.mark.parametrize("newer_than", [None, "0.0.14"])
+def test_select_element_by_name_invalid_version_reports_candidate(newer_than):
+    candidate = {
+        **EMPTY,
+        "uuid": "bad-candidate",
+        "version": "{{ version }}",
+        "repository": "/v1/repo/repositories/source-repo/",
+    }
+    with mock.patch.object(
+        commands.base_client, "list_entities", return_value=[candidate]
+    ):
+        with pytest.raises(commands.click.ClickException) as error:
+            commands._select_element_by_name(
+                mock.Mock(), "empty", None, newer_than=newer_than, dev=True
+            )
+    assert str(error.value) == (
+        "Invalid version '{{ version }}' for repository element 'empty' "
+        "(UUID: bad-candidate, repository: /v1/repo/repositories/source-repo/)"
+    )
+
+
+def test_update_cmd_invalid_installed_version_reports_element():
+    with (
+        mock.patch.object(commands.base_client, "get_user_api_client"),
+        mock.patch.object(
+            commands,
+            "_select_current_element_by_name",
+            return_value={**EMPTY, "version": "{{ version }}"},
+        ),
+        mock.patch.object(
+            commands.base_client,
+            "list_entities",
+            return_value=[{**EMPTY, "uuid": "candidate", "version": "1.0.0-dev"}],
+        ),
+        mock.patch.object(commands.base_client, "action_entity") as action,
+    ):
+        result = CliRunner().invoke(
+            commands.update_cmd,
+            ["--dev", "-y", "empty"],
+            obj=SimpleNamespace(auth_data={}),
+        )
+    assert result.exit_code == 1
+    assert (
+        "Invalid version '{{ version }}' for installed element 'empty'" in result.output
+    )
+    assert "UUID: e1" in result.output
+    action.assert_not_called()
+
+
 def test_update_cmd_dev_rejects_explicit_version() -> None:
     with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
         result = CliRunner().invoke(
