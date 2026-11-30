@@ -38,11 +38,6 @@ Release Candidate Version
 
 ## Use by exordos
 
-Element updates select stable versions by default. Use `exordos ee update --dev`
-to select development/prerelease versions. If a selected candidate has an invalid
-version, the error identifies its name, UUID, version, and repository reference
-(when available). Without `--version`, updates only select newer versions.
-
 ```console
 exordos get-version <ELEMENT_DIR>
 ```
