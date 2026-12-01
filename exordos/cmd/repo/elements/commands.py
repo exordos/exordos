@@ -102,13 +102,14 @@ _elements_group = create_entity_group(
     None,
     add_list_command=True,
     add_show_command=True,
-    add_delete_command=False,
+    add_delete_command=True,
     post_fetch_handler=_filter_and_sort_elements,
     extra_options=[_DEV_OPTION],
 )
 
 elements_group.add_command(_elements_group.commands["list"], aliases=["l"])
 elements_group.add_command(_elements_group.commands["show"], aliases=["get", "g"])
+elements_group.add_command(_elements_group.commands["delete"], aliases=["d"])
 
 
 @click.command("update", help="Update repo element tags by UUID or unique name")
