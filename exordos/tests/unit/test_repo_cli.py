@@ -33,6 +33,45 @@ from exordos.common.cmd_context import ContextObject
 from exordos.repo import utils as repo_utils
 
 
+class TestRepoElementsDelete:
+    @pytest.mark.parametrize("command", ["delete", "d"])
+    def test_delete_multiple_elements(self, command):
+        client = MagicMock()
+        uuids = [str(sys_uuid.uuid4()), str(sys_uuid.uuid4())]
+        with patch(
+            "exordos.cmd.base.base_client.get_user_api_client", return_value=client
+        ):
+            result = CliRunner().invoke(
+                repo_elements.elements_group,
+                [command, *uuids, "--yes"],
+                obj=MagicMock(),
+            )
+        assert result.exit_code == 0, result.output
+        assert client.delete.call_count == 2
+        for uuid in uuids:
+            client.delete.assert_any_call(
+                c.REPOSITORY_ELEMENT_COLLECTION, uuid=uuid
+            )
+
+    def test_delete_declined_confirmation(self):
+        client = MagicMock()
+        with (
+            patch(
+                "exordos.cmd.base.base_client.get_user_api_client", return_value=client
+            ),
+            patch("questionary.confirm") as confirm,
+        ):
+            confirm.return_value.ask.return_value = False
+            result = CliRunner().invoke(
+                repo_elements.elements_group,
+                ["delete", str(sys_uuid.uuid4())],
+                obj=MagicMock(),
+            )
+        assert result.exit_code == 0, result.output
+        confirm.assert_called_once()
+        client.delete.assert_not_called()
+
+
 class TestUrn:
     """Tests for exordos.utils.urn."""
 
