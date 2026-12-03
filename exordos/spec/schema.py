@@ -484,5 +484,5 @@ def validate_manifest(manifest: dict, repository_url: str) -> None:
             return
     if need_full_validate:
         manifest_schema = copy.deepcopy(manifest_schema)
-        mutated_manifest = mutate_manifest(manifest, manifest_schema)
+        mutated_manifest = mutate_manifest(copy.deepcopy(manifest), manifest_schema)
         validate_yaml(mutated_manifest, manifest_schema)

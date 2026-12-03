@@ -14,6 +14,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import copy
 import typing as tp
 
 import pytest
@@ -386,6 +387,7 @@ def test_mutate_manifest_interpolated_url_fixed_path(in_list, example):
     "selector,sibling,error",
     [
         ("condition", True, None),
+        ("default_condition", True, None),
         ("uuid", True, "has type 'string', expected 'object'"),
         ("conditoin", True, "Unknown imported field 'conditoin'"),
         ("condition", "bad boolean", "bad boolean"),
@@ -425,6 +427,7 @@ def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, 
                 "required": ["kind"],
                 "example": {"key": "value"},
             },
+            "default_condition": {"type": "object", "example": {"kind": "prefix"}},
             "uuid": {"type": "string"},
             "enabled": {"type": "boolean"},
         },
@@ -451,8 +454,11 @@ def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, 
     )
     monkeypatch.setattr(schema.repo.Repository, "openapi_spec", lambda *a: spec)
 
+    original = copy.deepcopy(manifest)
     if error:
         with pytest.raises(ValueError, match=error):
             schema.validate_manifest(manifest, "https://repo")
     else:
         schema.validate_manifest(manifest, "https://repo")
+
+    assert manifest == original
