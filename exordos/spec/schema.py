@@ -14,6 +14,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import copy
 import dataclasses
 import os
 import re
@@ -222,7 +223,12 @@ def parse_variable(var: str, manifest: dict) -> Parsed:
                         manifest["imports"][resource_name]["link"], manifest
                     )
                     if import_var.valid:
-                        resource_type = import_var.resource_type
+                        resource_type = (
+                            remove_middle_parts(import_var.resource_type)
+                            if import_var.resource_type
+                            else None
+                        )
+                        value = res[0][1] or None
                         is_variable = True
                     else:
                         result.valid = False
@@ -324,11 +330,56 @@ def interpolation_example(value: str, manifest: dict, example: tp.Any) -> str:
     return re.sub(r"\\(\{.*?})", r"\1", result)
 
 
+def field_declarations(scheme, resource_type, field):
+    """Yield the property maps declaring a field, including composed models."""
+    collection = scheme["properties"]["resources"]["properties"].get(resource_type, {})
+    pending = [collection.get("additionalProperties", {})]
+    seen = set()
+    while pending:
+        model = resolve_schema_ref(scheme, pending.pop())
+        if id(model) in seen:
+            continue
+        seen.add(id(model))
+        properties = model.get("properties", {})
+        if field in properties:
+            yield properties
+        for composition in ("allOf", "anyOf", "oneOf"):
+            pending.extend(model.get(composition, ()))
+
+
+def field_constraints(field):
+    # Annotation names may also be application property names. Only strip
+    # annotations from schema objects, never from their property maps.
+    constraints = field.copy()
+    for annotation in (
+        "title",
+        "description",
+        "example",
+        "default",
+        "deprecated",
+        "externalDocs",
+    ):
+        constraints.pop(annotation, None)
+    if "properties" in field:
+        constraints["properties"] = {
+            name: field_constraints(schema)
+            for name, schema in field["properties"].items()
+        }
+    for key in ("items", "additionalProperties", "not"):
+        if isinstance(field.get(key), dict):
+            constraints[key] = field_constraints(field[key])
+    for key in ("allOf", "oneOf", "anyOf"):
+        if key in field:
+            constraints[key] = [field_constraints(schema) for schema in field[key]]
+    return constraints
+
+
 def walk_replace(
     resource_type: str,
     manifest: dict,
     scheme: dict,
     node: tp.Union[dict, list, str],
+    imported_fields: dict,
     path: tuple = (),
 ):
     if not isinstance(node, (dict, list)):
@@ -336,7 +387,9 @@ def walk_replace(
     entries = node.items() if isinstance(node, dict) else enumerate(node)
     for key, value in entries:
         if not isinstance(value, str):
-            walk_replace(resource_type, manifest, scheme, value, path + (key,))
+            walk_replace(
+                resource_type, manifest, scheme, value, imported_fields, path + (key,)
+            )
             continue
         if value.startswith('f"') and value.endswith('"'):
             example = search_parameter_example(
@@ -346,6 +399,55 @@ def walk_replace(
             continue
         parsed_var = parse_variable(value, manifest)
         if parsed_var.valid and parsed_var.is_variable:
+            if (
+                parsed_var.is_imported
+                and not path
+                and parsed_var.resource_type != "$core.vs.variables"
+                and parsed_var.value
+                and not any(char in parsed_var.value for char in ":()")
+                and parsed_var.value != "get_uri"
+                and value.startswith(f"${manifest.get('name')}.imports.$")
+            ):
+                field = parsed_var.value
+                collections = scheme["properties"]["resources"]["properties"]
+                if parsed_var.resource_type in collections:
+                    sources = list(
+                        field_declarations(scheme, parsed_var.resource_type, field)
+                    )
+                    if not sources:
+                        raise ValueError(f"Unknown imported field {field!r} in {value}")
+                    source_constraints = [
+                        field_constraints(resolve_schema_ref(scheme, props[field]))
+                        for props in sources
+                    ]
+                    destinations = list(field_declarations(scheme, resource_type, key))
+                    compatible = bool(destinations)
+                    for props in destinations:
+                        target = field_constraints(
+                            resolve_schema_ref(scheme, props[key])
+                        )
+                        for source in source_constraints:
+                            source_type, target_type = (
+                                source.get("type"),
+                                target.get("type"),
+                            )
+                            if source_type == "integer" and target_type == "number":
+                                source = {**source, "type": "number"}
+                            elif (
+                                source_type
+                                and target_type
+                                and source_type != target_type
+                                and len(sources) == len(destinations) == 1
+                            ):
+                                raise ValueError(
+                                    f"{value!r} has type {source_type!r}, expected {target_type!r}"
+                                )
+                            compatible = compatible and source == target
+                    if compatible:
+                        imported_fields.setdefault((resource_type, key), set()).add(
+                            value
+                        )
+                        continue
             if parsed_var.resource_type == "$core.vs.variables":
                 example = search_parameter_example(
                     scheme, resource_type, str(key), path + (key,)
@@ -387,9 +489,20 @@ def mutate_resource_types(manifest: dict) -> dict:
 
 def mutate_manifest(manifest: dict, scheme: dict) -> dict:
     manifest = mutate_resource_types(manifest)
+    imported_fields = {}
     for resource_type, resource in manifest["resources"].items():
         for resource_name, resource_value in resource.items():
-            walk_replace(resource_type, manifest, scheme, resource_value)
+            walk_replace(
+                resource_type, manifest, scheme, resource_value, imported_fields
+            )
+    # The realm supplies the value at install time. A field with the same
+    # schema already satisfies the destination constraints, even
+    # when the OpenAPI example is missing or fails the field's constraints.
+    for (resource_type, field), references in imported_fields.items():
+        for properties in field_declarations(scheme, resource_type, field):
+            properties[field] = {
+                "anyOf": [properties[field], {"enum": sorted(references)}]
+            }
     return manifest
 
 
@@ -420,5 +533,6 @@ def validate_manifest(manifest: dict, repository_url: str) -> None:
             )
             return
     if need_full_validate:
-        mutated_manifest = mutate_manifest(manifest, manifest_schema)
+        manifest_schema = copy.deepcopy(manifest_schema)
+        mutated_manifest = mutate_manifest(copy.deepcopy(manifest), manifest_schema)
         validate_yaml(mutated_manifest, manifest_schema)

@@ -14,6 +14,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import copy
 import typing as tp
 
 import pytest
@@ -380,3 +381,137 @@ def test_mutate_manifest_interpolated_url_fixed_path(in_list, example):
         [expected] if in_list else expected
     )
     schema.validate_yaml(manifest, scheme)
+
+
+@pytest.mark.parametrize(
+    "selector,sibling,error",
+    [
+        ("condition", True, None),
+        ("default_condition", True, None),
+        ("uuid", True, "has type 'string', expected 'object'"),
+        ("conditoin", True, "Unknown imported field 'conditoin'"),
+        ("condition", "bad boolean", "bad boolean"),
+    ],
+)
+def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, error):
+    route_type = "$core.network.lb.$core_lb.vhosts.$web.routes"
+    manifest = {
+        "name": "3dsnake_publication",
+        "description": "Public HTTP route",
+        "version": "0.1.0",
+        "api_version": "v1",
+        "schema_version": 1,
+        "requirements": {"core": {"from_version": "0.0.0"}},
+        "imports": {
+            "route_ui": {
+                "element": "$3dsnake",
+                "kind": "resource",
+                "link": route_type + ".$ui",
+            }
+        },
+        "resources": {
+            route_type: {
+                "ui_public": {
+                    "condition": f"$3dsnake_publication.imports.$route_ui:{selector}",
+                    "enabled": sibling,
+                }
+            }
+        },
+    }
+    route = {
+        "type": "object",
+        "required": ["condition"],
+        "properties": {
+            "condition": {
+                "type": "object",
+                "required": ["kind"],
+                "example": {"key": "value"},
+            },
+            "default_condition": {"type": "object", "example": {"kind": "prefix"}},
+            "uuid": {"type": "string"},
+            "enabled": {"type": "boolean"},
+        },
+    }
+    spec = {
+        "components": {"schemas": {"Route": route}},
+        "paths": {
+            "/v1/network/lb/{lb}/vhosts/{host}/routes/": {
+                "post": {
+                    "operationId": "Create_v1_route",
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/Route"}
+                            }
+                        }
+                    },
+                }
+            }
+        },
+    }
+    monkeypatch.setattr(
+        schema.repo.Repository, "get_versions", lambda *a, **kw: ["1.0.0"]
+    )
+    monkeypatch.setattr(schema.repo.Repository, "openapi_spec", lambda *a: spec)
+
+    original = copy.deepcopy(manifest)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            schema.validate_manifest(manifest, "https://repo")
+    else:
+        schema.validate_manifest(manifest, "https://repo")
+
+    assert manifest == original
+
+
+@pytest.mark.parametrize("composition", ["allOf", "anyOf", "oneOf"])
+def test_mutate_manifest_imported_composed_field(composition):
+    model = {
+        "properties": {
+            "source-field": {"type": "integer", "description": "Source count"},
+            "count": {"type": "number", "title": "Published count"},
+        }
+    }
+    scheme = make_scheme({composition: [{"$ref": "#/components/schemas/Fields"}]})
+    scheme["components"]["schemas"]["Fields"] = model
+    ref = "$my-app.imports.$node:source-field"
+    manifest = {
+        "name": "my-app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {"$core.nodes": {"public": {"count": ref}}},
+    }
+    schema.mutate_manifest(manifest, scheme)
+    schema.validate_yaml(manifest, scheme)
+    assert manifest["resources"]["$core.nodes"]["public"]["count"] == ref
+
+
+def test_mutate_manifest_unknown_import_for_additional_property():
+    scheme = make_scheme({"properties": {"count": {"type": "integer"}}})
+    manifest = {
+        "name": "app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {"$core.nodes": {"public": {"extra": "$app.imports.$node:typo"}}},
+    }
+    with pytest.raises(ValueError, match="Unknown imported field 'typo'"):
+        schema.mutate_manifest(manifest, scheme)
+
+
+def test_mutate_manifest_integer_import_preserves_destination_constraints():
+    scheme = make_scheme(
+        {
+            "properties": {
+                "count": {"type": "integer"},
+                "positive": {"type": "number", "minimum": 1},
+            }
+        }
+    )
+    manifest = {
+        "name": "app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {
+            "$core.nodes": {"public": {"positive": "$app.imports.$node:count"}}
+        },
+    }
+    schema.mutate_manifest(manifest, scheme)
+    with pytest.raises(ValueError):
+        schema.validate_yaml(manifest, scheme)
