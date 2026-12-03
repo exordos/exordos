@@ -330,33 +330,48 @@ def interpolation_example(value: str, manifest: dict, example: tp.Any) -> str:
     return re.sub(r"\\(\{.*?})", r"\1", result)
 
 
-def resource_properties(scheme: dict, resource_type: str) -> dict:
+def field_declarations(scheme, resource_type, field):
+    """Yield the property maps declaring a field, including composed models."""
     collection = scheme["properties"]["resources"]["properties"].get(resource_type, {})
-    return resolve_schema_ref(scheme, collection.get("additionalProperties", {})).get(
-        "properties", {}
-    )
+    pending = [collection.get("additionalProperties", {})]
+    seen = set()
+    while pending:
+        model = resolve_schema_ref(scheme, pending.pop())
+        if id(model) in seen:
+            continue
+        seen.add(id(model))
+        properties = model.get("properties", {})
+        if field in properties:
+            yield properties
+        for composition in ("allOf", "anyOf", "oneOf"):
+            pending.extend(model.get(composition, ()))
 
 
-def matches_imported_field(scheme: dict, ref: Parsed, destination: dict) -> bool:
-    fields = resource_properties(scheme, ref.resource_type)
-    if not fields or not destination:
-        return False
-    if ref.value not in fields:
-        raise ValueError(f"Unknown imported field {ref.value!r} in {ref.input_string}")
-
-    source = resolve_schema_ref(scheme, fields[ref.value])
-    destination = resolve_schema_ref(scheme, destination)
-    source_type, target_type = source.get("type"), destination.get("type")
-    if (
-        source_type
-        and target_type
-        and source_type != target_type
-        and (source_type, target_type) != ("integer", "number")
+def field_constraints(field):
+    # Annotation names may also be application property names. Only strip
+    # annotations from schema objects, never from their property maps.
+    constraints = field.copy()
+    for annotation in (
+        "title",
+        "description",
+        "example",
+        "default",
+        "deprecated",
+        "externalDocs",
     ):
-        raise ValueError(
-            f"{ref.input_string!r} has type {source_type!r}, expected {target_type!r}"
-        )
-    return bool(source) and source == destination
+        constraints.pop(annotation, None)
+    if "properties" in field:
+        constraints["properties"] = {
+            name: field_constraints(schema)
+            for name, schema in field["properties"].items()
+        }
+    for key in ("items", "additionalProperties", "not"):
+        if isinstance(field.get(key), dict):
+            constraints[key] = field_constraints(field[key])
+    for key in ("allOf", "oneOf", "anyOf"):
+        if key in field:
+            constraints[key] = [field_constraints(schema) for schema in field[key]]
+    return constraints
 
 
 def walk_replace(
@@ -389,17 +404,50 @@ def walk_replace(
                 and not path
                 and parsed_var.resource_type != "$core.vs.variables"
                 and parsed_var.value
-                and parsed_var.value.isidentifier()
+                and not any(char in parsed_var.value for char in ":()")
                 and parsed_var.value != "get_uri"
                 and value.startswith(f"${manifest.get('name')}.imports.$")
-                and matches_imported_field(
-                    scheme,
-                    parsed_var,
-                    resource_properties(scheme, resource_type).get(key),
-                )
             ):
-                imported_fields.setdefault((resource_type, key), set()).add(value)
-                continue
+                field = parsed_var.value
+                collections = scheme["properties"]["resources"]["properties"]
+                if parsed_var.resource_type in collections:
+                    sources = list(
+                        field_declarations(scheme, parsed_var.resource_type, field)
+                    )
+                    if not sources:
+                        raise ValueError(f"Unknown imported field {field!r} in {value}")
+                    source_constraints = [
+                        field_constraints(resolve_schema_ref(scheme, props[field]))
+                        for props in sources
+                    ]
+                    destinations = list(field_declarations(scheme, resource_type, key))
+                    compatible = bool(destinations)
+                    for props in destinations:
+                        target = field_constraints(
+                            resolve_schema_ref(scheme, props[key])
+                        )
+                        for source in source_constraints:
+                            source_type, target_type = (
+                                source.get("type"),
+                                target.get("type"),
+                            )
+                            if source_type == "integer" and target_type == "number":
+                                source = {**source, "type": "number"}
+                            elif (
+                                source_type
+                                and target_type
+                                and source_type != target_type
+                                and len(sources) == len(destinations) == 1
+                            ):
+                                raise ValueError(
+                                    f"{value!r} has type {source_type!r}, expected {target_type!r}"
+                                )
+                            compatible = compatible and source == target
+                    if compatible:
+                        imported_fields.setdefault((resource_type, key), set()).add(
+                            value
+                        )
+                        continue
             if parsed_var.resource_type == "$core.vs.variables":
                 example = search_parameter_example(
                     scheme, resource_type, str(key), path + (key,)
@@ -451,8 +499,10 @@ def mutate_manifest(manifest: dict, scheme: dict) -> dict:
     # schema already satisfies the destination constraints, even
     # when the OpenAPI example is missing or fails the field's constraints.
     for (resource_type, field), references in imported_fields.items():
-        properties = resource_properties(scheme, resource_type)
-        properties[field] = {"anyOf": [properties[field], {"enum": sorted(references)}]}
+        for properties in field_declarations(scheme, resource_type, field):
+            properties[field] = {
+                "anyOf": [properties[field], {"enum": sorted(references)}]
+            }
     return manifest
 
 

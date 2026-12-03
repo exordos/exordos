@@ -462,3 +462,56 @@ def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, 
         schema.validate_manifest(manifest, "https://repo")
 
     assert manifest == original
+
+
+@pytest.mark.parametrize("composition", ["allOf", "anyOf", "oneOf"])
+def test_mutate_manifest_imported_composed_field(composition):
+    model = {
+        "properties": {
+            "source-field": {"type": "integer", "description": "Source count"},
+            "count": {"type": "number", "title": "Published count"},
+        }
+    }
+    scheme = make_scheme({composition: [{"$ref": "#/components/schemas/Fields"}]})
+    scheme["components"]["schemas"]["Fields"] = model
+    ref = "$my-app.imports.$node:source-field"
+    manifest = {
+        "name": "my-app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {"$core.nodes": {"public": {"count": ref}}},
+    }
+    schema.mutate_manifest(manifest, scheme)
+    schema.validate_yaml(manifest, scheme)
+    assert manifest["resources"]["$core.nodes"]["public"]["count"] == ref
+
+
+def test_mutate_manifest_unknown_import_for_additional_property():
+    scheme = make_scheme({"properties": {"count": {"type": "integer"}}})
+    manifest = {
+        "name": "app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {"$core.nodes": {"public": {"extra": "$app.imports.$node:typo"}}},
+    }
+    with pytest.raises(ValueError, match="Unknown imported field 'typo'"):
+        schema.mutate_manifest(manifest, scheme)
+
+
+def test_mutate_manifest_integer_import_preserves_destination_constraints():
+    scheme = make_scheme(
+        {
+            "properties": {
+                "count": {"type": "integer"},
+                "positive": {"type": "number", "minimum": 1},
+            }
+        }
+    )
+    manifest = {
+        "name": "app",
+        "imports": {"node": {"link": "$core.nodes.$original"}},
+        "resources": {
+            "$core.nodes": {"public": {"positive": "$app.imports.$node:count"}}
+        },
+    }
+    schema.mutate_manifest(manifest, scheme)
+    with pytest.raises(ValueError):
+        schema.validate_yaml(manifest, scheme)
