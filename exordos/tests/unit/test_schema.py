@@ -380,3 +380,79 @@ def test_mutate_manifest_interpolated_url_fixed_path(in_list, example):
         [expected] if in_list else expected
     )
     schema.validate_yaml(manifest, scheme)
+
+
+@pytest.mark.parametrize(
+    "selector,sibling,error",
+    [
+        ("condition", True, None),
+        ("uuid", True, "has type 'string', expected 'object'"),
+        ("conditoin", True, "Unknown imported field 'conditoin'"),
+        ("condition", "bad boolean", "bad boolean"),
+    ],
+)
+def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, error):
+    route_type = "$core.network.lb.$core_lb.vhosts.$web.routes"
+    manifest = {
+        "name": "3dsnake_publication",
+        "description": "Public HTTP route",
+        "version": "0.1.0",
+        "api_version": "v1",
+        "schema_version": 1,
+        "requirements": {"core": {"from_version": "0.0.0"}},
+        "imports": {
+            "route_ui": {
+                "element": "$3dsnake",
+                "kind": "resource",
+                "link": route_type + ".$ui",
+            }
+        },
+        "resources": {
+            route_type: {
+                "ui_public": {
+                    "condition": f"$3dsnake_publication.imports.$route_ui:{selector}",
+                    "enabled": sibling,
+                }
+            }
+        },
+    }
+    route = {
+        "type": "object",
+        "required": ["condition"],
+        "properties": {
+            "condition": {
+                "type": "object",
+                "required": ["kind"],
+                "example": {"key": "value"},
+            },
+            "uuid": {"type": "string"},
+            "enabled": {"type": "boolean"},
+        },
+    }
+    spec = {
+        "components": {"schemas": {"Route": route}},
+        "paths": {
+            "/v1/network/lb/{lb}/vhosts/{host}/routes/": {
+                "post": {
+                    "operationId": "Create_v1_route",
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/Route"}
+                            }
+                        }
+                    },
+                }
+            }
+        },
+    }
+    monkeypatch.setattr(
+        schema.repo.Repository, "get_versions", lambda *a, **kw: ["1.0.0"]
+    )
+    monkeypatch.setattr(schema.repo.Repository, "openapi_spec", lambda *a: spec)
+
+    if error:
+        with pytest.raises(ValueError, match=error):
+            schema.validate_manifest(manifest, "https://repo")
+    else:
+        schema.validate_manifest(manifest, "https://repo")

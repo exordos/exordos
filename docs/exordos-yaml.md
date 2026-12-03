@@ -215,3 +215,15 @@ exordos push -c exordos/exordos.push.yaml
 ```
 
 Manifest name discovery does not render Jinja templates. Use a static single-line top-level `name` or pass `--manifest-var name=value` for names that depend on template variables or conditions.
+
+## Imported resource fields in manifests
+
+A publication route can reuse the condition of an imported route:
+
+```yaml
+condition: $app_publication.imports.$route_ui:condition
+```
+
+Here `route_ui` is a resource import pointing to the application's route.
+During a build, the CLI checks the field against the OpenAPI schema.
+Core resolves the reference when the element is installed.
