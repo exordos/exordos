@@ -292,6 +292,23 @@ class TestDoUpload:
         action.assert_not_called()
 
 
+def test_cleanup_existing_repo_elements_filters_by_repository_uri() -> None:
+    repo_uuid = str(sys_uuid.uuid4())
+    client = MagicMock()
+    client.filter.return_value = []
+
+    deploy_commands._cleanup_existing_repo_elements(
+        client, {"uuid": repo_uuid}, "foo", "1.0.0", timeout=5, force=False
+    )
+
+    client.filter.assert_called_once_with(
+        "/v1/repo/elements/",
+        name="foo",
+        version="1.0.0",
+        repository=f"/v1/repo/repositories/{repo_uuid}",
+    )
+
+
 class TestWaitForRepoElement:
     def test_returns_matching_element(self) -> None:
         repo_uuid = str(sys_uuid.uuid4())
