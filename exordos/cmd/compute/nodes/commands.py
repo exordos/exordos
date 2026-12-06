@@ -146,6 +146,7 @@ def add_cmd(
     hostname: str | None,
     wait: bool,
     output: str,
+    timeout: float | None = None,
 ) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     if uuid is None:
@@ -170,12 +171,15 @@ def add_cmd(
     if not wait:
         show_resource(entity, output=output)
         return
+    deadline = time.monotonic() + timeout if timeout is not None else None
     while entity["status"] != "ACTIVE":
+        if deadline is not None and time.monotonic() >= deadline:
+            raise click.ClickException("Timed out waiting for node to be ready")
         click.echo(
             f"Waiting for node to be ready. Status: {entity['status']}",
             err=output.lower() == "json",
         )
-        time.sleep(2)
+        time.sleep(min(2, max(0, deadline - time.monotonic())) if deadline else 2)
         entity = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
     show_resource(entity, output=output)
 
@@ -395,6 +399,12 @@ def update_cmd(
     default=False,
     help="Wait until the node is running",
 )
+@click.option(
+    "--timeout",
+    type=click.FloatRange(min=0, min_open=True),
+    default=None,
+    help="Maximum seconds to wait for the node when using --wait",
+)
 def add_or_update_node_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID | None,
@@ -407,6 +417,7 @@ def add_or_update_node_cmd(
     description: str,
     hostname: str | None,
     wait: bool,
+    timeout: float | None,
     output: str = "table",
 ) -> None:
     if hostname is not None:
@@ -426,6 +437,7 @@ def add_or_update_node_cmd(
             description=description,
             hostname=hostname,
             wait=wait,
+            timeout=timeout,
             output=output,
         )
 
@@ -444,6 +456,7 @@ def add_or_update_node_cmd(
             description=description,
             hostname=hostname,
             wait=wait,
+            timeout=timeout,
             output=output,
         )
 
@@ -464,12 +477,15 @@ def add_or_update_node_cmd(
     if not wait:
         show_resource(entity, output=output)
         return None
+    deadline = time.monotonic() + timeout if timeout is not None else None
     while entity["status"] != "ACTIVE":
+        if deadline is not None and time.monotonic() >= deadline:
+            raise click.ClickException("Timed out waiting for node to be ready")
         click.echo(
             f"Waiting for node to be ready. Status: {entity['status']}",
             err=output.lower() == "json",
         )
-        time.sleep(2)
+        time.sleep(min(2, max(0, deadline - time.monotonic())) if deadline else 2)
         entity = client.get(c.NODE_COLLECTION, uuid=uuid)
     show_resource(entity, output=output)
     return None

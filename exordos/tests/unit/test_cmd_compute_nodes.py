@@ -98,6 +98,42 @@ def test_add_or_update_cmd_sets_hostname() -> None:
     assert data["hostname"] == "node-1"
 
 
+@pytest.mark.parametrize("existing", [False, True])
+def test_add_or_update_node_cmd_wait_timeout(existing: bool) -> None:
+    pending = {**NODE, "status": "BUILD"}
+    args = ["--project-id", PROJECT_ID, "--image", "ubuntu", "--wait", "--timeout", "1"]
+    if existing:
+        args += ["--uuid", NODE["uuid"]]
+    with (
+        mock.patch.object(
+            commands.base_client,
+            "get_user_api_client",
+            return_value=SimpleNamespace(get=mock.Mock(return_value=pending)),
+        ),
+        mock.patch.object(commands.base_client, "get_entity", return_value=pending),
+        mock.patch.object(commands.base_client, "add_entity", return_value=pending),
+        mock.patch.object(commands.base_client, "update_entity", return_value=pending),
+        mock.patch.object(commands.time, "monotonic", side_effect=[0, 0, 0, 1]),
+        mock.patch.object(commands.time, "sleep"),
+    ):
+        result = CliRunner().invoke(
+            commands.add_or_update_node_cmd, args, obj=SimpleNamespace(auth_data={})
+        )
+
+    assert result.exit_code != 0
+    assert "Timed out waiting for node to be ready" in result.output
+
+
+def test_add_or_update_node_cmd_rejects_nonpositive_timeout() -> None:
+    result, add_entity = _invoke_add(
+        commands.add_or_update_node_cmd, ["--timeout", "0"]
+    )
+
+    assert result.exit_code != 0
+    assert "--timeout" in result.output
+    add_entity.assert_not_called()
+
+
 @pytest.mark.parametrize("hostname", ["bad_host", "node-", "bad host", "a" * 64])
 def test_add_cmd_rejects_invalid_hostname(hostname: str) -> None:
     result, add_entity = _invoke_add(commands.add_cmd, ["--hostname", hostname])
