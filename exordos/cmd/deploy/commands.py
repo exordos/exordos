@@ -160,7 +160,7 @@ def _cleanup_existing_repo_elements(
         c.REPOSITORY_ELEMENT_COLLECTION,
         name=e_name,
         version=e_version,
-        repository=repository["uuid"],
+        repository=f"{c.REPOSITORY_COLLECTION}{repository['uuid']}",
     )
     if not existing_repo_elements:
         return
