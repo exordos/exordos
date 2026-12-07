@@ -536,12 +536,6 @@ def _expand_element_targets(
     show_default=True,
     help="Seconds to wait for repository upload and element sync to complete",
 )
-@click.option(
-    "--add-tag",
-    "add_tags",
-    multiple=True,
-    help="Add a tag while installing. Repeat for each tag; existing tags are kept.",
-)
 @click.argument("uuid_or_name_or_path", nargs=-1)
 @click.pass_context
 def install_cmd(
@@ -550,12 +544,10 @@ def install_cmd(
     project_id: sys_uuid.UUID,
     timeout: float,
     uuid_or_name_or_path: tuple[str, ...],
-    add_tags: tuple[str, ...] = (),
 ) -> None:
     """Install elements from repository API by UUID, name, or manifest path."""
     client = base_client.get_user_api_client(ctx.obj.auth_data)
 
-    install_options = {"add_tags": list(add_tags)} if add_tags else {}
     targets = list(uuid_or_name_or_path)
     if not targets:
         import questionary
@@ -600,7 +592,7 @@ def install_cmd(
                 client, repository["uuid"], name, e_version, "AVAILABLE", timeout
             )
 
-            repo_utils.install_element(client, repo_element["uuid"], **install_options)
+            repo_utils.install_element(client, repo_element["uuid"])
 
             installed_name = f"{name} ({e_version})"
             click.echo(
@@ -615,7 +607,7 @@ def install_cmd(
 
         element_uuid = element["uuid"]
         try:
-            repo_utils.install_element(client, element_uuid, **install_options)
+            repo_utils.install_element(client, element_uuid)
         except bazooka_exc.BadRequestError as exc:
             if (
                 "Element with the same name is already installed"
@@ -640,7 +632,6 @@ def _update_element_from_manifest(
     y: bool,
     project_id: sys_uuid.UUID,
     timeout: float,
-    add_tags: tuple[str, ...] = (),
 ) -> None:
     """Update a single element from a local manifest file."""
     import questionary
@@ -683,7 +674,6 @@ def _update_element_from_manifest(
         "upgrade",
         current_element["uuid"],
         target=target_element["uuid"],
-        **({"add_tags": list(add_tags)} if add_tags else {}),
     )
 
     installed_name = (
@@ -701,7 +691,6 @@ def _update_element_by_uuid_or_name(
     y: bool,
     name_only: bool = False,
     dev: bool = False,
-    add_tags: tuple[str, ...] = (),
 ) -> None:
     """Update a single element selected by UUID or name."""
     import questionary
@@ -745,7 +734,6 @@ def _update_element_by_uuid_or_name(
         "upgrade",
         current_element["uuid"],
         target=target_element["uuid"],
-        **({"add_tags": list(add_tags)} if add_tags else {}),
     )
 
     installed_name = (
@@ -797,12 +785,6 @@ def _update_element_by_uuid_or_name(
     show_default=True,
     help="Seconds to wait for repository upload and element sync to complete",
 )
-@click.option(
-    "--add-tag",
-    "add_tags",
-    multiple=True,
-    help="Add a tag while upgrading. Repeat for each tag; existing tags are kept.",
-)
 @click.argument("uuid_or_name_or_path", nargs=-1)
 @click.pass_context
 @tag_options(update=True)
@@ -816,17 +798,12 @@ def update_cmd(
     uuid_or_name_or_path: tuple[str, ...],
     tags: tuple[str, ...] = (),
     clear_tags: bool = False,
-    add_tags: tuple[str, ...] = (),
 ) -> None:
     """Update elements from repository API by UUID, name, or manifest path"""
     import questionary
 
     tag_data = tags_payload(tags, clear_tags)
     if tag_data:
-        if add_tags:
-            raise click.UsageError(
-                "--add-tag cannot be combined with --tag or --clear-tags"
-            )
         if dev or version is not None:
             raise click.UsageError(
                 "Tag updates cannot be combined with --dev or --version"
@@ -872,22 +849,11 @@ def update_cmd(
     ):
         if not name_only and os.path.isfile(target):
             _update_element_from_manifest(
-                client,
-                pathlib.Path(target),
-                y,
-                project_id,
-                timeout,
-                **({"add_tags": add_tags} if add_tags else {}),
+                client, pathlib.Path(target), y, project_id, timeout
             )
         else:
             _update_element_by_uuid_or_name(
-                client,
-                target,
-                version,
-                y,
-                name_only=name_only,
-                dev=dev,
-                **({"add_tags": add_tags} if add_tags else {}),
+                client, target, version, y, name_only=name_only, dev=dev
             )
 
 

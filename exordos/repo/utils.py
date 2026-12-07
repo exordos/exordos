@@ -337,9 +337,7 @@ def extract_repository_uuid(element: dict[str, tp.Any]) -> str:
     return repo_ref.rstrip("/").split("/")[-1]
 
 
-def install_element(
-    client: tp.Any, repo_element_uuid: str, add_tags: list[str] | None = None
-) -> None:
+def install_element(client: tp.Any, repo_element_uuid: str) -> None:
     """Install a repository element.
 
     The API rejects the install with "Element must be uninstalled" when the
@@ -347,11 +345,7 @@ def install_element(
     """
     try:
         base_client.action_entity(
-            client,
-            c.REPOSITORY_ELEMENT_COLLECTION,
-            "install",
-            repo_element_uuid,
-            **({"add_tags": add_tags} if add_tags else {}),
+            client, c.REPOSITORY_ELEMENT_COLLECTION, "install", repo_element_uuid
         )
     except bazooka_exc.BadRequestError as e:
         if "Element must be uninstalled" not in e.cause.response.text:
