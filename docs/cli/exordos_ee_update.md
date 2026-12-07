@@ -53,6 +53,13 @@ Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to
 
   Seconds to wait for repository upload and element sync to complete
 
+* `add_tags`:
+    * Type: text
+    * Default: `sentinel.unset`
+    * Usage: `--add-tag`
+
+  Add a tag while upgrading. Repeat for each tag; existing tags are kept.
+
 * `uuid_or_name_or_path`:
     * Type: text
     * Default: `sentinel.unset`
@@ -95,6 +102,7 @@ Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to
 │ --yes         -y         Automatically answer yes for all questions                                                                                                                                                                                                                                      │
 │ --project-id  -p  UUID   Project UUID, required only if the upload repository doesn't exist yet                                                                                                                                                                                                          │
 │ --timeout         FLOAT  Seconds to wait for repository upload and element sync to complete [default: 600.0]                                                                                                                                                                                             │
+│ --add-tag         TEXT   Add a tag while upgrading. Repeat for each tag; existing tags are kept.                                                                                                                                                                                                         │
 │ --clear-tags             Remove all tags.                                                                                                                                                                                                                                                                │
 │ --tag             TEXT   Set the complete tag list. Repeat for each tag.                                                                                                                                                                                                                                 │
 │ --help                   Show this message and exit.                                                                                                                                                                                                                                                     │
