@@ -506,9 +506,50 @@ def mutate_manifest(manifest: dict, scheme: dict) -> dict:
     return manifest
 
 
+def validate_import_references(
+    node: tp.Any, manifest: dict, path: str = "resources"
+) -> None:
+    """Check local import links before fetching schemas or replacing references."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            validate_import_references(value, manifest, f"{path}.{key}")
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            validate_import_references(value, manifest, f"{path}[{index}]")
+    elif isinstance(node, str):
+        if node.startswith("$"):
+            references = [node]
+        elif node.startswith('f"'):
+            references = [
+                match.group(1)
+                for match in re.finditer(r"\\?\{(.*?)}", node[2 : node.rfind('"')])
+                if not match.group().startswith("\\")
+            ]
+        else:
+            return
+        for reference in references:
+            location = reference.partition(":")[0]
+            if ".imports." not in location:
+                continue
+            match = re.fullmatch(r"\$([\w-]+)\.imports\.\$([\w-]+)", location)
+            if not match:
+                raise ValueError(f"Invalid import reference {reference!r} at {path}")
+            element, name = match.groups()
+            if element != manifest["name"]:
+                raise ValueError(
+                    f"Import reference {reference!r} at {path} uses namespace "
+                    f"{element!r}; expected {manifest['name']!r}"
+                )
+            if name not in manifest.get("imports", {}):
+                raise ValueError(
+                    f"Import {name!r} is not declared for reference {reference!r} at {path}"
+                )
+
+
 def validate_manifest(manifest: dict, repository_url: str) -> None:
     manifest_schema = load_base_manifest_schema()
     validate_yaml(manifest, manifest_schema)
+    validate_import_references(manifest.get("resources", {}), manifest)
     if not manifest.get("resources"):
         return
     if not manifest.get("requirements"):

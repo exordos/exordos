@@ -515,3 +515,91 @@ def test_mutate_manifest_integer_import_preserves_destination_constraints():
     schema.mutate_manifest(manifest, scheme)
     with pytest.raises(ValueError):
         schema.validate_yaml(manifest, scheme)
+
+
+@pytest.mark.parametrize("requirements", [{}, {"core": {"from_version": "0.0.0"}}])
+@pytest.mark.parametrize("interpolated", [False, True])
+@pytest.mark.parametrize(
+    "reference,error",
+    [
+        ("$plantuml_server.imports.$var_default_ram:value", "namespace"),
+        ("$plantuml.imports.$missing:value", "not declared"),
+        ("$plantuml.imports.var_default_ram:value", "Invalid import reference"),
+    ],
+)
+def test_validate_manifest_invalid_import_reference(
+    monkeypatch, requirements, interpolated, reference, error
+):
+    manifest = {
+        "name": "plantuml",
+        "description": "PlantUML server",
+        "version": "0.0.6",
+        "api_version": "v1",
+        "schema_version": 1,
+        "requirements": requirements,
+        "imports": {
+            "var_default_ram": {
+                "element": "$core",
+                "kind": "resource",
+                "link": "$core.vs.variables.$default_ram",
+            }
+        },
+        "resources": {
+            "$core.compute.nodes": {
+                "plantuml_server": {
+                    "nested": [
+                        {
+                            "value": f'f"RAM={{{reference}}}"'
+                            if interpolated
+                            else reference
+                        }
+                    ]
+                }
+            }
+        },
+    }
+
+    def unexpected_repository(*args, **kwargs):
+        pytest.fail("Import validation must run before repository access")
+
+    monkeypatch.setattr(schema.repo, "Repository", unexpected_repository)
+    original = copy.deepcopy(manifest)
+    with pytest.raises(ValueError, match=error) as exc:
+        schema.validate_manifest(manifest, "https://repo")
+    assert reference in str(exc.value)
+    assert "nested[0].value" in str(exc.value)
+    assert manifest == original
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "$plantuml.imports.$var_default_ram:value",
+        "$plantuml.imports.$var_default_ram",
+        'f"RAM={$plantuml.imports.$var_default_ram:value}"',
+        'f"RAM={$plantuml.imports.$var_default_ram:to_str()}"',
+        "Literal {$other.imports.$missing:value}",
+        r'f"Escaped \{$other.imports.$missing:value}"',
+        "$core.compute.nodes.$plantuml_server:uuid",
+        "$self:uuid",
+    ],
+)
+def test_validate_manifest_valid_import_reference(value):
+    manifest = {
+        "name": "plantuml",
+        "description": "PlantUML server",
+        "version": "0.0.6",
+        "api_version": "v1",
+        "schema_version": 1,
+        "imports": {
+            "var_default_ram": {
+                "element": "$core",
+                "kind": "resource",
+                "link": "$core.vs.variables.$default_ram",
+            }
+        },
+        "resources": {"$core.compute.nodes": {"plantuml_server": {"ram": value}}},
+    }
+    original = copy.deepcopy(manifest)
+    schema.validate_manifest(manifest, "https://repo")
+    assert manifest == original
