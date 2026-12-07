@@ -383,6 +383,7 @@ def test_mutate_manifest_interpolated_url_fixed_path(in_list, example):
     schema.validate_yaml(manifest, scheme)
 
 
+@pytest.mark.parametrize("schema_alias", [False, True], ids=["direct", "alias"])
 @pytest.mark.parametrize(
     "selector,sibling,error",
     [
@@ -393,7 +394,9 @@ def test_mutate_manifest_interpolated_url_fixed_path(in_list, example):
         ("condition", "bad boolean", "bad boolean"),
     ],
 )
-def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, error):
+def test_validate_manifest_imported_route_field(
+    monkeypatch, selector, sibling, error, schema_alias
+):
     route_type = "$core.network.lb.$core_lb.vhosts.$web.routes"
     manifest = {
         "name": "3dsnake_publication",
@@ -432,8 +435,14 @@ def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, 
             "enabled": {"type": "boolean"},
         },
     }
+    schemas = {"Route": route}
+    if schema_alias:
+        schemas = {
+            "Route": {"$ref": "#/components/schemas/Route_Get"},
+            "Route_Get": route,
+        }
     spec = {
-        "components": {"schemas": {"Route": route}},
+        "components": {"schemas": schemas},
         "paths": {
             "/v1/network/lb/{lb}/vhosts/{host}/routes/": {
                 "post": {
@@ -462,6 +471,14 @@ def test_validate_manifest_imported_route_field(monkeypatch, selector, sibling, 
         schema.validate_manifest(manifest, "https://repo")
 
     assert manifest == original
+
+
+def test_resolve_schema_ref_cyclic_alias():
+    ref = {"$ref": "#/components/schemas/Node"}
+    scheme = make_scheme({"$ref": "#/components/schemas/Node_Get"})
+    scheme["components"]["schemas"]["Node_Get"] = ref
+
+    assert schema.resolve_schema_ref(scheme, ref) == {}
 
 
 @pytest.mark.parametrize("composition", ["allOf", "anyOf", "oneOf"])

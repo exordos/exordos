@@ -126,10 +126,14 @@ def update_manifest_schema(base_manifest_schema: dict, user_api_spec: dict) -> d
 
 
 def resolve_schema_ref(scheme: dict, schema: dict) -> dict:
-    ref = schema.get("$ref")
-    if not ref:
-        return schema
-    return scheme.get("components", {}).get("schemas", {}).get(ref.split("/")[-1], {})
+    schemas = scheme.get("components", {}).get("schemas", {})
+    seen = set()
+    while ref := schema.get("$ref"):
+        if ref in seen:
+            return {}
+        seen.add(ref)
+        schema = schemas.get(ref.rsplit("/", 1)[-1], {})
+    return schema
 
 
 def search_nested_example(scheme: dict, model: dict, path: tuple) -> tp.Any:
