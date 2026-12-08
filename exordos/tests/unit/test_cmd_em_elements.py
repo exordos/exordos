@@ -710,3 +710,88 @@ def test_update_cmd_tags_glob_updates_only_installed_elements_once():
         {"tags": ["prod"]},
     )
     upgrade.assert_not_called()
+
+
+@pytest.mark.parametrize("source", ["name", "uuid", "manifest", "glob"])
+@pytest.mark.parametrize("operation", ["install", "update"])
+def test_install_update_add_tags_with_version_change(source, operation, tmp_path):
+    current = {
+        "name": "demo",
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "version": "1.0.0",
+        "installation_state": "INSTALLED",
+    }
+    target = {
+        "name": "demo",
+        "uuid": "22222222-2222-4222-8222-222222222222",
+        "version": "2.0.0",
+        "installation_state": "UNINSTALLED",
+    }
+    argument = "demo"
+    if source == "uuid":
+        argument = current["uuid"] if operation == "update" else target["uuid"]
+    elif source == "glob":
+        argument = "dem*"
+    elif source == "manifest":
+        manifest = tmp_path / "demo.yaml"
+        manifest.write_text("name: demo\nversion: 2.0.0\n")
+        argument = str(manifest)
+    with (
+        mock.patch.object(commands.base_client, "get_user_api_client") as get_client,
+        mock.patch.object(
+            commands.base_client, "list_entities", return_value=[current, target]
+        ),
+        mock.patch.object(
+            commands, "_select_current_element_by_name", return_value=current
+        ),
+        mock.patch.object(commands, "_select_element_by_name", return_value=target),
+        mock.patch.object(commands.base_client, "action_entity") as action,
+        mock.patch.object(
+            commands.repo_utils, "ensure_repository", return_value={"uuid": "repo"}
+        ),
+        mock.patch.object(commands.repo_utils, "do_upload"),
+        mock.patch.object(
+            commands.repo_utils, "wait_for_repo_element", return_value=target
+        ),
+    ):
+        client = get_client.return_value
+        client.get.return_value = current if operation == "update" else target
+        args = [argument, "--add-tag", "env:prod", "--add-tag", "team a"]
+        if operation == "update":
+            args.append("-y")
+        result = CliRunner().invoke(
+            commands.update_cmd if operation == "update" else commands.install_cmd,
+            args,
+            obj=SimpleNamespace(auth_data={}),
+        )
+    assert result.exit_code == 0, result.output
+    if operation == "install":
+        action.assert_called_once_with(
+            client,
+            commands.c.REPOSITORY_ELEMENT_COLLECTION,
+            "install",
+            target["uuid"],
+            add_tags=["env:prod", "team a"],
+        )
+    else:
+        action.assert_called_once_with(
+            client,
+            commands.c.REPOSITORY_ELEMENT_COLLECTION,
+            "upgrade",
+            current["uuid"],
+            target=target["uuid"],
+            add_tags=["env:prod", "team a"],
+        )
+
+
+@pytest.mark.parametrize("options", [["--tag", "replace"], ["--clear-tags"]])
+def test_update_add_tags_rejects_tag_only_options(options):
+    with mock.patch.object(commands.base_client, "get_user_api_client") as client:
+        result = CliRunner().invoke(
+            commands.update_cmd,
+            ["demo", "--add-tag", "new", *options],
+            obj=SimpleNamespace(auth_data={}),
+        )
+    assert result.exit_code == 2
+    assert "--add-tag cannot be combined" in result.output
+    client.assert_not_called()
