@@ -287,7 +287,8 @@ def test_load_realm_spec_rejects_invalid_repository_list(tmp_path, repositories)
         _load_realm_spec(str(path))
 
 
-def test_config_drive_preserves_repository_definition(tmp_path):
+@pytest.mark.parametrize("ingress_ipv4", [None, "203.0.113.42"])
+def test_bootstrap_config_drive_preserves_realm_spec(tmp_path, ingress_ipv4):
     import ipaddress
 
     from exordos.infra.driver import libvirt as driver
@@ -323,6 +324,17 @@ def test_config_drive_preserves_repository_definition(tmp_path):
     )
     manifest = tmp_path / "core.yaml"
     manifest.write_text("name: core")
+    spec = _valid_spec() | {
+        "repository": [repository],
+        "ssh_public_key": "ssh-ed25519 AAAA test",
+    }
+    if ingress_ipv4 is not None:
+        spec["realm_ingress_ipv4"] = ingress_ipv4
+    spec_path = tmp_path / "realm_spec.json"
+    spec_path.write_text(json.dumps(spec))
+    inventory = mock.Mock(
+        images=["core.raw"], manifests=[str(manifest)], version="1.0.0"
+    )
     captured = []
 
     def capture_spec(source_dir, destination):
@@ -331,18 +343,38 @@ def test_config_drive_preserves_repository_definition(tmp_path):
         )
 
     with (
+        mock.patch.object(
+            commands, "get_element_inventory_from_url", return_value=inventory
+        ),
+        mock.patch.object(
+            commands, "_get_core_image_uri_from_manifest", return_value=None
+        ),
+        mock.patch.object(commands.subprocess, "call", return_value=0),
+        mock.patch.object(commands, "_print_bootstrap_summary"),
+        mock.patch.object(models.Stand, "single_bootstrap_stand", return_value=stand),
+        mock.patch.object(driver.LibvirtInfraDriver, "list_stands", return_value=[]),
         mock.patch.object(driver.libvirt, "has_domain", return_value=False),
         mock.patch.object(driver.libvirt, "create_domain"),
         mock.patch.object(driver.utils, "make_iso", side_effect=capture_spec),
     ):
-        driver.LibvirtInfraDriver().create_stand(
-            stand,
-            str(manifest),
-            str(manifest),
-            no_start=True,
-            repository=("https://public.example/repo/", repository),
+        result = CliRunner().invoke(
+            commands.bootstrap_cmd,
+            [
+                "--inventory",
+                "1.0.0",
+                "--launch-mode",
+                "core",
+                "--realm-spec",
+                str(spec_path),
+                "--no-start",
+                "--no-update-realm",
+                "--repository",
+                "https://public.example/repo/",
+            ],
         )
+    assert result.exit_code == 0, result.output
     assert captured[0]["repository"] == ["https://public.example/repo/", repository]
+    assert captured[0]["realm_ingress_ipv4"] == ingress_ipv4
 
 
 @pytest.mark.parametrize("overrides", [False, True])

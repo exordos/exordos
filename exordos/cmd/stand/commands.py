@@ -25,12 +25,12 @@ import subprocess
 import typing as tp
 import urllib.parse
 
+from click.core import ParameterSource
 import requests
 import rich.panel
 import rich.progress
 import rich.status
 import rich.table
-from click.core import ParameterSource
 import rich_click as click
 import yaml
 
@@ -586,6 +586,7 @@ def _bootstrap_core(
     cors_allowed_origins: list[str] | None = None,
     repo_url: str | None = None,
     idps: list[dict] | None = None,
+    realm_ingress_ipv4: str | None = None,
 ) -> ipaddress.IPv4Address | None:
     logger = ClickLogger()
     logger.info("Starting exordos bootstrap in 'core' mode")
@@ -676,6 +677,7 @@ def _bootstrap_core(
             realm_tokens=realm_tokens,
             realm_id=realm_id,
             realm_domain=realm_domain,
+            realm_ingress_ipv4=realm_ingress_ipv4,
             developer_keys=ssh_public_key,
             iam=iam,
             elements=elements,
@@ -1343,6 +1345,7 @@ def bootstrap_cmd(
         realm_tokens = realm_spec_data["realm_tokens"]
         realm_id = realm_spec_data.get("realm_id")
         realm_domain = realm_spec_data.get("realm_domain")
+        realm_ingress_ipv4 = realm_spec_data.get("realm_ingress_ipv4")
         idps = realm_spec_data.get("idps", [])
         cors_allowed_origins = realm_spec_data.get("cors_allowed_origins")
         # Preserve complete repository definitions for the Core config drive.
@@ -1363,6 +1366,7 @@ def bootstrap_cmd(
     else:
         realm_id = None
         realm_domain = None
+        realm_ingress_ipv4 = None
         idps = []
         cors_allowed_origins = None
         repo_url = None
@@ -1421,6 +1425,7 @@ def bootstrap_cmd(
             realm_tokens=realm_tokens,
             realm_id=realm_id,
             realm_domain=realm_domain,
+            realm_ingress_ipv4=realm_ingress_ipv4,
             ssh_public_key=ssh_public_key_content,
             elements=list(elements) if elements else None,
             idps=idps,
