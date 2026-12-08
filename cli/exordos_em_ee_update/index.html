@@ -6992,6 +6992,15 @@
 </ul>
 <p>Seconds to wait for repository upload and element sync to complete</p>
 <ul>
+<li><code>add_tags</code>:<ul>
+<li>Type: text</li>
+<li>Default: <code>sentinel.unset</code></li>
+<li>Usage: <code>--add-tag</code></li>
+</ul>
+</li>
+</ul>
+<p>Add a tag while upgrading. Repeat for each tag; existing tags are kept.</p>
+<ul>
 <li>
 <p><code>uuid_or_name_or_path</code>:</p>
 <ul>
@@ -7041,6 +7050,7 @@
 <span class="go">│ --yes         -y         Automatically answer yes for all questions                                                                                                                                                                                                                                      │</span>
 <span class="go">│ --project-id  -p  UUID   Project UUID, required only if the upload repository doesn't exist yet                                                                                                                                                                                                          │</span>
 <span class="go">│ --timeout         FLOAT  Seconds to wait for repository upload and element sync to complete [default: 600.0]                                                                                                                                                                                             │</span>
+<span class="go">│ --add-tag         TEXT   Add a tag while upgrading. Repeat for each tag; existing tags are kept.                                                                                                                                                                                                         │</span>
 <span class="go">│ --clear-tags             Remove all tags.                                                                                                                                                                                                                                                                │</span>
 <span class="go">│ --tag             TEXT   Set the complete tag list. Repeat for each tag.                                                                                                                                                                                                                                 │</span>
 <span class="go">│ --help                   Show this message and exit.                                                                                                                                                                                                                                                     │</span>
