@@ -12,10 +12,12 @@
 
 import rich_click as click
 
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.ua.agents import commands as agents_commands
 from exordos.cmd.ua.resources import commands as resources_commands
 from exordos.cmd.ua.target_resources import commands as target_resources_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group("ua", cls=ClickAliasedGroup, help="ua group in the Exordos installation")

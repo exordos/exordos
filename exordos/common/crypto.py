@@ -21,7 +21,9 @@ import os
 import secrets
 import tempfile
 
-from exordos.common.run import run_command
+from exordos.common import run
+
+run_command = run.run_command
 
 KEY_SIZE = 32
 NONCE_SIZE = 12

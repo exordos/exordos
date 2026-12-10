@@ -13,18 +13,16 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from pathlib import Path
+import pathlib
 import subprocess
-from unittest.mock import patch
+from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 import rich_click as click
 
-from exordos.backup.s3 import S3QcowBackuper
-from exordos.cmd.backup.commands import snapshot_cmd
-from exordos.cmd.backup.commands import snapshot_export_cmd
-from exordos.cmd.backup.commands import snapshot_restore_cmd
+from exordos.backup import s3
+from exordos.cmd.backup import commands as backup_commands
 from exordos.infra.libvirt import libvirt
 
 DOMAIN_XML = """
@@ -46,7 +44,7 @@ DOMAIN_XML = """
 
 class TestGetDomainZvols:
     def test_get_domain_zvols_returns_zvol_datasets(self) -> None:
-        with patch(
+        with mock.patch(
             "exordos.infra.libvirt.libvirt.subprocess.check_output",
             return_value=DOMAIN_XML.encode(),
         ):
@@ -60,17 +58,21 @@ class TestCmdSnapshot:
         zvols = {"vm1": ["rpool/disks/a", "rpool/disks/b"], "vm2": ["rpool/disks/c"]}
 
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=["vm2", "vm1"],
             ) as domains_for_backup,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.libvirt.get_domain_zvols",
                 side_effect=zvols.__getitem__,
             ),
-            patch("exordos.cmd.backup.commands.subprocess.check_call") as check_call,
+            mock.patch(
+                "exordos.cmd.backup.commands.subprocess.check_call"
+            ) as check_call,
         ):
-            snapshot_cmd.callback(name=(), exclude_name=(), snapshot_name="snap1")
+            backup_commands.snapshot_cmd.callback(
+                name=(), exclude_name=(), snapshot_name="snap1"
+            )
 
         domains_for_backup.assert_called_once_with((), (), raise_on_domain_absence=True)
         check_call.assert_called_once_with(
@@ -86,23 +88,27 @@ class TestCmdSnapshot:
 
     def test_snapshot_cmd_skips_when_no_zvols(self) -> None:
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=["vm1"],
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.libvirt.get_domain_zvols",
                 return_value=[],
             ),
-            patch("exordos.cmd.backup.commands.subprocess.check_call") as check_call,
+            mock.patch(
+                "exordos.cmd.backup.commands.subprocess.check_call"
+            ) as check_call,
         ):
-            snapshot_cmd.callback(name=(), exclude_name=(), snapshot_name=None)
+            backup_commands.snapshot_cmd.callback(
+                name=(), exclude_name=(), snapshot_name=None
+            )
 
         check_call.assert_not_called()
 
     def test_snapshot_cmd_name_and_exclude_name_conflict(self) -> None:
         with pytest.raises(click.UsageError):
-            snapshot_cmd.callback(
+            backup_commands.snapshot_cmd.callback(
                 name=("vm1",), exclude_name=("vm2",), snapshot_name=None
             )
 
@@ -113,19 +119,19 @@ class TestCmdSnapshotRestore:
 
     def _patches(self, snapshots: bytes = SNAPSHOTS):
         return (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=["vm2", "vm1"],
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.libvirt.get_domain_zvols",
                 side_effect=self.ZVOLS.__getitem__,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.libvirt.is_active_domain",
                 side_effect=lambda d: d == "vm1",
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.subprocess.check_output",
                 side_effect=lambda args: (
                     snapshots
@@ -137,13 +143,13 @@ class TestCmdSnapshotRestore:
                     )
                 ),
             ),
-            patch("exordos.cmd.backup.commands.subprocess.check_call"),
+            mock.patch("exordos.cmd.backup.commands.subprocess.check_call"),
         )
 
     def test_snapshot_restore_cmd_stops_rolls_back_and_starts_active(self) -> None:
         p_domains, p_zvols, p_active, p_output, p_call = self._patches()
         with p_domains, p_zvols, p_active, p_output, p_call as check_call:
-            snapshot_restore_cmd.callback(
+            backup_commands.snapshot_restore_cmd.callback(
                 snapshot_name="snap1", name=(), exclude_name=(), yes=True
             )
 
@@ -162,7 +168,7 @@ class TestCmdSnapshotRestore:
         )
         with p_domains, p_zvols, p_active, p_output, p_call as check_call:
             with pytest.raises(click.UsageError, match="rpool/disks/b@snap1"):
-                snapshot_restore_cmd.callback(
+                backup_commands.snapshot_restore_cmd.callback(
                     snapshot_name="snap1", name=(), exclude_name=(), yes=True
                 )
 
@@ -176,13 +182,13 @@ class TestCmdSnapshotRestore:
             p_active,
             p_output,
             p_call as check_call,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.click.confirm",
                 side_effect=click.exceptions.Abort,
             ) as confirm,
         ):
             with pytest.raises(click.exceptions.Abort):
-                snapshot_restore_cmd.callback(
+                backup_commands.snapshot_restore_cmd.callback(
                     snapshot_name="snap1", name=(), exclude_name=(), yes=False
                 )
 
@@ -191,7 +197,7 @@ class TestCmdSnapshotRestore:
 
     def test_snapshot_restore_cmd_name_and_exclude_name_conflict(self) -> None:
         with pytest.raises(click.UsageError):
-            snapshot_restore_cmd.callback(
+            backup_commands.snapshot_restore_cmd.callback(
                 snapshot_name="snap1", name=("vm1",), exclude_name=("vm2",), yes=True
             )
 
@@ -205,10 +211,10 @@ class TestCmdSnapshotRestore:
             p_active as active,
             p_output as output,
             p_call as check_call,
-            patch("exordos.cmd.backup.commands.click.confirm") as confirm,
+            mock.patch("exordos.cmd.backup.commands.click.confirm") as confirm,
         ):
             with pytest.raises(click.UsageError, match="not the newest snapshot"):
-                snapshot_restore_cmd.callback(
+                backup_commands.snapshot_restore_cmd.callback(
                     snapshot_name="snap1", name=(), exclude_name=(), yes=yes
                 )
         assert output.call_args_list[-1].args[0] == [
@@ -233,11 +239,11 @@ class TestCmdSnapshotRestore:
 
 @pytest.mark.parametrize("flag", ["--name", "--no", "--exclude-name"])
 def test_snapshot_restore_cmd_rejects_parent_filters(flag):
-    from exordos.cmd.cli import exordos
+    from exordos.cmd import cli
 
-    with patch("exordos.cmd.backup.commands.domains_for_backup") as domains:
-        result = CliRunner().invoke(
-            exordos, ["backup", flag, "vm1", "snapshot-restore", "snap1", "-y"]
+    with mock.patch("exordos.cmd.backup.commands.domains_for_backup") as domains:
+        result = testing.CliRunner().invoke(
+            cli.exordos, ["backup", flag, "vm1", "snapshot-restore", "snap1", "-y"]
         )
     assert result.exit_code == 2
     assert "Pass domain filters after the snapshot subcommand" in result.output
@@ -255,24 +261,26 @@ def test_snapshot_restore_cmd_rejects_parent_filters(flag):
     ],
 )
 def test_snapshot_commands_registered_under_backup(command):
-    from exordos.cmd.cli import exordos
-    from exordos.cmd.compute.hypervisors.commands import hypervisors_group
+    from exordos.cmd import cli
+    from exordos.cmd.compute.hypervisors import commands as hypervisors_commands
 
-    assert command in exordos.commands["backup"].commands
-    assert command not in hypervisors_group.commands
+    assert command in cli.exordos.commands["backup"].commands
+    assert command not in hypervisors_commands.hypervisors_group.commands
 
 
 def test_snapshot_list_via_backup_does_not_start_backuper():
-    from exordos.cmd.cli import exordos
+    from exordos.cmd import cli
 
     with (
-        patch(
+        mock.patch(
             "exordos.cmd.backup.commands.subprocess.check_output",
             return_value=b"pool/disk@snap1\n",
         ),
-        patch("exordos.cmd.backup.commands.backup_local.LocalQcowBackuper") as backuper,
+        mock.patch(
+            "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper"
+        ) as backuper,
     ):
-        result = CliRunner().invoke(exordos, ["backup", "snapshot-list"])
+        result = testing.CliRunner().invoke(cli.exordos, ["backup", "snapshot-list"])
 
     assert result.exit_code == 0, result.output
     assert "pool/disk@snap1" in result.output
@@ -283,18 +291,18 @@ class TestCmdSnapshotExport:
     @pytest.fixture
     def exports(self):
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup", return_value=["vm1"]
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.libvirt.get_domain_zvols",
                 return_value=["pool/a", "pool/b", "pool/a"],
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands._list_zfs_snapshots",
                 return_value=["pool/a@old", "pool/a@new", "pool/b@old", "pool/b@new"],
             ) as snapshots,
-            patch("exordos.cmd.backup.commands.subprocess.check_call") as send,
+            mock.patch("exordos.cmd.backup.commands.subprocess.check_call") as send,
         ):
             yield snapshots, send
 
@@ -312,7 +320,7 @@ class TestCmdSnapshotExport:
         args = ["new", "-n", "vm1", "-d", str(tmp_path)]
         if base:
             args += ["--base-snapshot", base]
-        result = CliRunner().invoke(snapshot_export_cmd, args)
+        result = testing.CliRunner().invoke(backup_commands.snapshot_export_cmd, args)
         assert result.exit_code == 0, result.output
         commands = []
         for disk in ["a", "b"]:
@@ -335,8 +343,9 @@ class TestCmdSnapshotExport:
     ):
         snapshots, send = exports
         snapshots.return_value.remove(missing)
-        result = CliRunner().invoke(
-            snapshot_export_cmd, ["new", "--base-snapshot", "old", "-d", str(tmp_path)]
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd,
+            ["new", "--base-snapshot", "old", "-d", str(tmp_path)],
         )
         assert result.exit_code == 2
         assert missing in result.output
@@ -347,7 +356,9 @@ class TestCmdSnapshotExport:
         _, send = exports
         path = tmp_path / "pool%2Fb@new.zfs"
         path.write_bytes(b"existing backup")
-        result = CliRunner().invoke(snapshot_export_cmd, ["new", "-d", str(tmp_path)])
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd, ["new", "-d", str(tmp_path)]
+        )
         assert result.exit_code == 2
         send.assert_not_called()
         assert path.read_bytes() == b"existing backup"
@@ -355,8 +366,9 @@ class TestCmdSnapshotExport:
     def test_snapshot_export_cmd_invalid_base_exports_nothing(self, tmp_path, exports):
         _, send = exports
         send.side_effect = [None, subprocess.CalledProcessError(1, "zfs send")]
-        result = CliRunner().invoke(
-            snapshot_export_cmd, ["old", "--base-snapshot", "new", "-d", str(tmp_path)]
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd,
+            ["old", "--base-snapshot", "new", "-d", str(tmp_path)],
         )
         assert result.exit_code != 0
         assert not list(tmp_path.iterdir())
@@ -373,17 +385,19 @@ class TestCmdSnapshotExport:
                 raise subprocess.CalledProcessError(1, command)
 
         send.side_effect = fail_send
-        result = CliRunner().invoke(snapshot_export_cmd, ["new", "-d", str(tmp_path)])
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd, ["new", "-d", str(tmp_path)]
+        )
         assert result.exit_code != 0
         assert not list(tmp_path.iterdir())
 
     def test_snapshot_export_cmd_no_disks_exports_nothing(self, tmp_path, exports):
         snapshots, send = exports
-        with patch(
+        with mock.patch(
             "exordos.cmd.backup.commands.libvirt.get_domain_zvols", return_value=[]
         ):
-            result = CliRunner().invoke(
-                snapshot_export_cmd, ["new", "-d", str(tmp_path)]
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_export_cmd, ["new", "-d", str(tmp_path)]
             )
         assert result.exit_code == 0
         assert "No zvol disks found" in result.output
@@ -402,7 +416,9 @@ class TestCmdSnapshotExport:
         self, tmp_path, exports, args
     ):
         _, send = exports
-        result = CliRunner().invoke(snapshot_export_cmd, args + ["-d", str(tmp_path)])
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd, args + ["-d", str(tmp_path)]
+        )
         assert result.exit_code == 2
         send.assert_not_called()
 
@@ -415,7 +431,7 @@ class TestCmdSnapshotExport:
         config = tmp_path / "s3.yaml"
         config.touch()
         output = tmp_path / "exports"
-        backuper = S3QcowBackuper(
+        backuper = s3.S3QcowBackuper(
             "https://s3.example.test", "access", "secret", "host", "bucket"
         )
         received = []
@@ -435,13 +451,15 @@ class TestCmdSnapshotExport:
         if keep_local:
             args += ["-d", str(output)]
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.utils.load_driver", return_value=backuper
             ) as load,
-            patch("exordos.backup.s3.s3_client.S3BackupClient") as client,
+            mock.patch("exordos.backup.s3.s3_client.S3BackupClient") as client,
         ):
             client.return_value.upload.side_effect = upload
-            result = CliRunner().invoke(snapshot_export_cmd, args)
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_export_cmd, args
+            )
         assert result.exit_code == 0, result.output
         load.assert_called_once_with(str(config))
         suffix = "--from-old" if base else ""
@@ -463,14 +481,14 @@ class TestCmdSnapshotExport:
         config = tmp_path / "s3.yaml"
         config.touch()
         output = tmp_path / "exports"
-        backuper = S3QcowBackuper(
+        backuper = s3.S3QcowBackuper(
             "https://s3.example.test", "access", "secret", "host", "bucket"
         )
         temporary_paths = []
 
         def write_stream(command, **kwargs):
             if "stdout" in kwargs:
-                temporary_paths.append(Path(kwargs["stdout"].name))
+                temporary_paths.append(pathlib.Path(kwargs["stdout"].name))
                 kwargs["stdout"].write(b"zfs stream")
 
         send.side_effect = write_stream
@@ -478,14 +496,16 @@ class TestCmdSnapshotExport:
         if keep_local:
             args += ["-d", str(output)]
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.utils.load_driver", return_value=backuper
             ),
-            patch.object(
+            mock.patch.object(
                 backuper, "upload_snapshot", side_effect=RuntimeError("upload failed")
             ),
         ):
-            result = CliRunner().invoke(snapshot_export_cmd, args)
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_export_cmd, args
+            )
         assert result.exit_code != 0
         assert str(result.exception) == "upload failed"
         assert len(temporary_paths) == 1
@@ -496,7 +516,9 @@ class TestCmdSnapshotExport:
 
     def test_snapshot_export_cmd_no_destination_exports_nothing(self, exports):
         _, send = exports
-        result = CliRunner().invoke(snapshot_export_cmd, ["new"])
+        result = testing.CliRunner().invoke(
+            backup_commands.snapshot_export_cmd, ["new"]
+        )
         assert result.exit_code == 2
         assert "Specify --backup-dir, --s3-config, or both" in result.output
         send.assert_not_called()
@@ -507,11 +529,11 @@ class TestCmdSnapshotExport:
         _, send = exports
         config = tmp_path / "local.yaml"
         config.touch()
-        with patch(
+        with mock.patch(
             "exordos.cmd.backup.commands.utils.load_driver", return_value=object()
         ):
-            result = CliRunner().invoke(
-                snapshot_export_cmd, ["new", "--s3-config", str(config)]
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_export_cmd, ["new", "--s3-config", str(config)]
             )
         assert result.exit_code == 2
         assert "must configure S3QcowBackuper" in result.output
@@ -521,18 +543,18 @@ class TestCmdSnapshotExport:
         _, send = exports
         config = tmp_path / "s3.yaml"
         config.touch()
-        backuper = S3QcowBackuper(
+        backuper = s3.S3QcowBackuper(
             "https://s3.example.test", "access", "secret", "host", "bucket"
         )
         send.side_effect = [None, None, subprocess.CalledProcessError(1, "zfs send")]
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.utils.load_driver", return_value=backuper
             ),
-            patch.object(backuper, "upload_snapshot") as upload,
+            mock.patch.object(backuper, "upload_snapshot") as upload,
         ):
-            result = CliRunner().invoke(
-                snapshot_export_cmd, ["new", "--s3-config", str(config)]
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_export_cmd, ["new", "--s3-config", str(config)]
             )
         assert result.exit_code != 0
         upload.assert_not_called()

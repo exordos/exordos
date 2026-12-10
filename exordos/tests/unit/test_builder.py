@@ -21,22 +21,20 @@ import tarfile
 import threading
 import time
 import typing as tp
-from unittest.mock import MagicMock
-from unittest.mock import patch
+from unittest import mock
 import uuid as sys_uuid
 
 import pytest
 
+from exordos import logger
 from exordos.builder import base
 from exordos.builder import builder as builder_module
-from exordos.builder.builder import SimpleBuilder
-from exordos.builder.builder import _urn_artifact
-from exordos.builder.builder import _urn_image
-from exordos.logger import DummyLogger
 
 
 class TestBuilder:
-    def test_fetch_dependency(self, simple_builder: SimpleBuilder) -> None:
+    def test_fetch_dependency(
+        self, simple_builder: builder_module.SimpleBuilder
+    ) -> None:
         deps_dir = "/tmp/deps_dir"
         simple_builder.fetch_dependency(deps_dir)
         for dep in simple_builder._deps:
@@ -50,12 +48,12 @@ class TestBuilder:
         output_dir = tmp_path / "output"
         output_dir.mkdir()
 
-        builder = SimpleBuilder.from_config(
+        builder = builder_module.SimpleBuilder.from_config(
             work_dir,
             build_config,
-            MagicMock(),
+            mock.MagicMock(),
             output_dir,
-            logger=DummyLogger(),
+            logger=logger.DummyLogger(),
         )
 
         assert len(builder._deps) == 2
@@ -71,12 +69,12 @@ class TestBuilder:
         (work_dir / "app2.yaml").write_text("name: app2\n")
         app1 = base.Element(manifest=pathlib.Path("app1.yaml"))
         app2 = base.Element(manifest=pathlib.Path("app2.yaml"))
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[app1, app2],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=output_dir,
         )
 
@@ -98,12 +96,12 @@ class TestBuilder:
             "{% endif %}\n"
         )
         app = base.Element(manifest=pathlib.Path("app.yaml.j2"))
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[app],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=output_dir,
         )
 
@@ -120,7 +118,7 @@ class TestBuilder:
         path = tmp_path / "app.yaml.j2"
         path.write_text("{% set unused = " + expression + " %}\nname: app\n")
         element = base.Element(manifest=pathlib.Path(path.name))
-        with patch(
+        with mock.patch(
             "jinja2.Template.render",
             side_effect=AssertionError("Name discovery must not render templates"),
         ):
@@ -147,12 +145,12 @@ class TestBuilder:
         element = base.Element(manifest=pathlib.Path(path.name))
         with pytest.raises(ValueError, match="--manifest-var name=value"):
             element.name(tmp_path)
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path,
         )
         assert builder.select_element("prod", manifest_vars={"name": "prod"})
@@ -163,12 +161,12 @@ class TestBuilder:
         work_dir.mkdir()
         output_dir.mkdir()
         (work_dir / "app.yaml").write_text("name: app\n")
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[base.Element(manifest=pathlib.Path("app.yaml"))],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=output_dir,
         )
 
@@ -199,12 +197,12 @@ class TestBuilder:
         manifest_path.write_text(manifest_content)
 
         # Prepare builder with no images to focus on manifest rendering
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="1.2.3",
         )
@@ -252,12 +250,12 @@ class TestBuilder:
         manifest_path = work_dir / manifest_rel
         manifest_path.write_text('name: svc\nversion: "{{ version }}"\n')
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="0.0.1",
         )
@@ -285,15 +283,15 @@ class TestBuilder:
         (work_dir / manifest_1).write_text("name: app1\nversion: 0\n")
         (work_dir / manifest_2).write_text("name: app2\nversion: 0\n")
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[
                 base.Element(manifest=pathlib.Path(manifest_1), images=[]),
                 base.Element(manifest=pathlib.Path(manifest_2), images=[]),
             ],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="9.9.9",
         )
@@ -369,12 +367,12 @@ class TestBuilder:
         raw_src = tmp_path / "my-img.raw"
         raw_src.write_bytes(b"rawdata")
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
         result = builder._convert_image(raw_src, "my-img", "raw")
@@ -401,7 +399,7 @@ class TestBuilder:
             name="myapp",
         )
 
-        mock_builder = MagicMock(spec=base.AbstractImageBuilder)
+        mock_builder = mock.MagicMock(spec=base.AbstractImageBuilder)
 
         def fake_run(image_dir, image, deps, developer_keys, output_dir):
             out = pathlib.Path(output_dir)
@@ -410,12 +408,12 @@ class TestBuilder:
 
         mock_builder.run.side_effect = fake_run
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[base.Element(manifest=pathlib.Path(manifest_rel), images=[img])],
             image_builder=mock_builder,
-            logger=DummyLogger(),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
         )
 
@@ -444,19 +442,19 @@ class TestBuildImagesParallel:
 
     def _builder(
         self, tmp_path, image_builder, jobs: int
-    ) -> tuple[SimpleBuilder, base.Element]:
+    ) -> tuple[builder_module.SimpleBuilder, base.Element]:
         element = base.Element(
             images=[
                 base.Image(script="install.sh", formats=["raw"], name=name)
                 for name in ("first", "second")
             ]
         )
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[element],
             image_builder=image_builder,
-            logger=DummyLogger(),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
             jobs=jobs,
         )
@@ -470,7 +468,7 @@ class TestBuildImagesParallel:
             barrier.wait()
             (pathlib.Path(output_dir) / f"{image.name}.raw").write_bytes(b"raw")
 
-        image_builder = MagicMock(spec=base.AbstractImageBuilder)
+        image_builder = mock.MagicMock(spec=base.AbstractImageBuilder)
         image_builder.run.side_effect = fake_run
         builder, element = self._builder(tmp_path, image_builder, jobs=2)
 
@@ -489,7 +487,7 @@ class TestBuildImagesParallel:
             assert cancelled.wait(timeout=5)
             raise subprocess.CalledProcessError(1, "packer")
 
-        image_builder = MagicMock(spec=base.AbstractImageBuilder)
+        image_builder = mock.MagicMock(spec=base.AbstractImageBuilder)
         image_builder.run.side_effect = fake_run
         image_builder.cancel.side_effect = cancelled.set
         builder, element = self._builder(tmp_path, image_builder, jobs=2)
@@ -512,7 +510,7 @@ class TestBuildImagesParallel:
         def interrupted_wait(*args, **kwargs):
             raise KeyboardInterrupt()
 
-        image_builder = MagicMock(spec=base.AbstractImageBuilder)
+        image_builder = mock.MagicMock(spec=base.AbstractImageBuilder)
         image_builder.run.side_effect = fake_run
         builder, element = self._builder(tmp_path, image_builder, jobs=2)
         element.images.append(
@@ -659,19 +657,22 @@ class TestElementInventoryIndex:
 class TestBuildImagesDict:
     """Tests for SimpleBuilder._build_images_dict and _urn_image."""
 
-    def _builder(self, tmp_path) -> SimpleBuilder:
-        return SimpleBuilder(
+    def _builder(self, tmp_path) -> builder_module.SimpleBuilder:
+        return builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
 
     def test_urn_image_format(self) -> None:
-        assert _urn_image("abc-123") == "urn:images:abc-123"
-        assert _urn_image(sys_uuid.UUID(int=0)) == f"urn:images:{sys_uuid.UUID(int=0)}"
+        assert builder_module._urn_image("abc-123") == "urn:images:abc-123"
+        assert (
+            builder_module._urn_image(sys_uuid.UUID(int=0))
+            == f"urn:images:{sys_uuid.UUID(int=0)}"
+        )
 
     def test_single_image_includes_no_ext_key(self, tmp_path) -> None:
         builder = self._builder(tmp_path)
@@ -738,7 +739,7 @@ class TestBuildImagesDict:
         expected_uuid = base.ElementInventory.compute_index_entry(
             "images", "elem", "1.0.0", pathlib.Path("foo.raw")
         )
-        assert result["foo_raw"] == _urn_image(expected_uuid)
+        assert result["foo_raw"] == builder_module._urn_image(expected_uuid)
 
     def test_empty_images(self, tmp_path) -> None:
         builder = self._builder(tmp_path)
@@ -770,7 +771,7 @@ class TestGeneratedArtifactFromConfig:
         assert pathlib.Path(artifact.work_dir) == tmp_path
 
     def test_from_config_rejects_both_path_and_script(self, tmp_path) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Artifact configuration cannot have both"):
             base.GeneratedArtifact.from_config(
                 {"path": "a", "script": "b.sh", "artifacts": ["*"]}, tmp_path
             )
@@ -792,13 +793,13 @@ class TestGeneratedArtifactFromConfig:
 class TestBuildGeneratedArtifact:
     """Tests for SimpleBuilder._build_generated_artifact."""
 
-    def _builder(self, tmp_path) -> SimpleBuilder:
-        return SimpleBuilder(
+    def _builder(self, tmp_path) -> builder_module.SimpleBuilder:
+        return builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
 
@@ -876,7 +877,7 @@ class TestBuildGeneratedArtifact:
             patterns=["nothing_here/*"],
         )
         builder = self._builder(tmp_path)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="No files matched artifact pattern"):
             builder._build_generated_artifact(generated, tmp_path / "artifacts")
 
     def test_non_executable_script_raises(self, tmp_path) -> None:
@@ -889,7 +890,7 @@ class TestBuildGeneratedArtifact:
             script=str(script), work_dir=str(work_dir), patterns=["*"]
         )
         builder = self._builder(tmp_path)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Artifact script is not executable"):
             builder._build_generated_artifact(generated, tmp_path / "artifacts")
 
 
@@ -918,12 +919,12 @@ class TestBuildElementArtifacts:
             ],
         )
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
         )
         builder.build(developer_keys=None, manifest_vars=None)
@@ -954,16 +955,16 @@ class TestBuildElementArtifacts:
             ],
         )
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
         )
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Duplicate artifact name: dup.txt"):
             builder.build_element(element, out_dir)
 
 
@@ -999,12 +1000,12 @@ class TestGeneratedArtifactFlatten:
             patterns=["dist/"],
             flatten=False,
         )
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
         output_dir = tmp_path / "artifacts"
@@ -1042,12 +1043,12 @@ class TestGeneratedArtifactFlatten:
             patterns=["dist/"],
             flatten=True,
         )
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
         output_dir = tmp_path / "artifacts"
@@ -1101,19 +1102,19 @@ class TestArtifactName:
 class TestBuildArtifactsDict:
     """Tests for SimpleBuilder._build_artifacts_dict and _urn_artifact."""
 
-    def _builder(self, tmp_path) -> SimpleBuilder:
-        return SimpleBuilder(
+    def _builder(self, tmp_path) -> builder_module.SimpleBuilder:
+        return builder_module.SimpleBuilder(
             exordos_dir=tmp_path,
             deps=[],
             elements=[],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=tmp_path / "out",
         )
 
     def test_urn_artifact_format(self) -> None:
-        assert _urn_artifact("abc-123") == "urn:artifacts:abc-123"
-        assert _urn_artifact(sys_uuid.UUID(int=0)) == (
+        assert builder_module._urn_artifact("abc-123") == "urn:artifacts:abc-123"
+        assert builder_module._urn_artifact(sys_uuid.UUID(int=0)) == (
             f"urn:artifacts:{sys_uuid.UUID(int=0)}"
         )
 
@@ -1127,7 +1128,7 @@ class TestBuildArtifactsDict:
         expected_uuid = base.ElementInventory.compute_index_entry(
             "artifacts", "elem", "1.0.0", path
         )
-        assert result["pip_package"] == _urn_artifact(expected_uuid)
+        assert result["pip_package"] == builder_module._urn_artifact(expected_uuid)
 
     def test_unnamed_artifacts_excluded(self, tmp_path) -> None:
         builder = self._builder(tmp_path)
@@ -1138,7 +1139,9 @@ class TestBuildArtifactsDict:
 
     def test_multiple_files_with_name_raises(self, tmp_path) -> None:
         builder = self._builder(tmp_path)
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(
+            ValueError, match="must produce exactly one file.*produced 2 files"
+        ) as exc_info:
             builder._build_artifacts_dict(
                 [("multi", [pathlib.Path("a.txt"), pathlib.Path("b.txt")])],
                 "elem",
@@ -1152,7 +1155,9 @@ class TestBuildArtifactsDict:
     def test_multiple_files_truncates_after_five(self, tmp_path) -> None:
         builder = self._builder(tmp_path)
         paths = [pathlib.Path(f"f{i}.txt") for i in range(7)]
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(
+            ValueError, match="must produce exactly one file.*produced 7 files"
+        ) as exc_info:
             builder._build_artifacts_dict(
                 [("multi", paths)],
                 "elem",
@@ -1200,12 +1205,12 @@ class TestManifestArtifactRendering:
             ],
         )
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="1.0.0",
         )
@@ -1247,12 +1252,12 @@ class TestManifestArtifactRendering:
             ],
         )
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="1.0.0",
         )
@@ -1289,12 +1294,12 @@ class TestManifestArtifactRendering:
             ],
         )
 
-        builder = SimpleBuilder(
+        builder = builder_module.SimpleBuilder(
             exordos_dir=work_dir,
             deps=[],
             elements=[element],
-            image_builder=MagicMock(spec=base.AbstractImageBuilder),
-            logger=DummyLogger(),
+            image_builder=mock.MagicMock(spec=base.AbstractImageBuilder),
+            logger=logger.DummyLogger(),
             elements_output_dir=out_dir,
             version="1.0.0",
         )

@@ -14,9 +14,9 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from pathlib import Path
+import pathlib
 
-from click.testing import CliRunner
+from click import testing
 
 from exordos import utils
 from exordos.cmd import cli
@@ -24,11 +24,11 @@ from exordos.cmd import cli
 
 class TestCli:
     def setup_method(self):
-        self.runner = CliRunner()
+        self.runner = testing.CliRunner()
 
     def test_dumphelp(self):
         result = self.runner.invoke(cli.exordos, ["dumphelp"])
         assert result.exit_code == 0
-        docs = (Path(utils.PROJECT_PATH) / "docs/cli/exordos.md").read_text()
+        docs = (pathlib.Path(utils.PROJECT_PATH) / "docs/cli/exordos.md").read_text()
         assert "Default: `~/.exordos/exordosctl.yaml`" in docs
-        assert str(Path.home()) not in docs
+        assert str(pathlib.Path.home()) not in docs

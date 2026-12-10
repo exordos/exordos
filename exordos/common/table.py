@@ -14,14 +14,12 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from io import StringIO
+import io
 import json
 import typing as tp
 
-from rich import get_console
-from rich import print as rprint
-from rich import print_json as rprint_json
-from rich.console import Console
+import rich
+from rich import console as rich_console
 from rich.table import Table
 import rich_click as click
 
@@ -43,7 +41,7 @@ def dump_yaml_ruamel_to_str(data: tp.Union[dict, list]) -> str:
 
     loader = ruamel.yaml.YAML()
     loader.indent(sequence=4, offset=2)
-    string_stream = StringIO()
+    string_stream = io.StringIO()
     loader.dump(data, string_stream)
     output_str = string_stream.getvalue()
     string_stream.close()
@@ -52,8 +50,8 @@ def dump_yaml_ruamel_to_str(data: tp.Union[dict, list]) -> str:
 
 def table_to_list_of_dicts(table: Table) -> tp.List[dict]:
     headers = [col.header.lower() for col in table.columns]
-    rows_data = zip(*(col.cells for col in table.columns))
-    return [dict(zip(headers, row)) for row in rows_data]
+    rows_data = zip(*(col.cells for col in table.columns), strict=False)
+    return [dict(zip(headers, row, strict=False)) for row in rows_data]
 
 
 def get_table(*args, **kwargs) -> Table:
@@ -70,7 +68,7 @@ def get_table(*args, **kwargs) -> Table:
     return table
 
 
-def fit_table_to_width(table: Table, console: Console) -> None:
+def fit_table_to_width(table: Table, console: rich_console.Console) -> None:
     """Relax column constraints until the table fits the console width."""
 
     def overflows() -> bool:
@@ -128,13 +126,13 @@ def print_table(
             click.secho(msg, fg=fg)
         else:
             click.echo(msg)
-        fit_table_to_width(table, get_console())
-        rprint(table)
+        fit_table_to_width(table, rich.get_console())
+        rich.print(table)
     elif output == "json":
         data = table_to_list_of_dicts(table)
-        rprint_json(data=data)
+        rich.print_json(data=data)
     elif output == "html":
-        console = Console(file=StringIO(), record=True)
+        console = rich_console.Console(file=io.StringIO(), record=True)
         fit_table_to_width(table, console)
         console.print(table)
         data = console.export_html()
@@ -143,8 +141,8 @@ def print_table(
         objects = table_to_list_of_dicts(table)
         click.echo(dump_yaml_ruamel_to_str(objects))
     else:
-        fit_table_to_width(table, get_console())
-        rprint(table)
+        fit_table_to_width(table, rich.get_console())
+        rich.print(table)
 
 
 def show_data(data: dict, output: str = "table", msg: tp.Optional[str] = None) -> None:

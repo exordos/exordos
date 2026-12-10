@@ -24,11 +24,12 @@ import rich_click as click
 import yaml
 
 from exordos import constants as c
-from exordos.cmd.aliases import ClickAliasedGroup
-from exordos.cmd.base import output_option
-from exordos.cmd.settings.config import get_current_realm
-from exordos.cmd.settings.config import save_config
-from exordos.common.table import show_resource
+from exordos.cmd import aliases
+from exordos.cmd import base
+from exordos.cmd.settings import config as settings_config
+from exordos.common import table
+
+save_config = settings_config.save_config
 
 
 @click.group("settings", help="Modify exordos settings files")
@@ -57,7 +58,7 @@ def view(ctx: click.Context, raw: bool) -> None:
 @click.pass_context
 def current_realm(ctx: click.Context) -> None:
     config = ctx.obj.cfg
-    realm = get_current_realm(config)
+    realm = settings_config.get_current_realm(config)
     click.echo(realm if realm else "No current realm set")
 
 
@@ -214,7 +215,7 @@ def delete_realm(ctx: click.Context, realm: str) -> None:
 
 @click.group(
     "repo",
-    cls=ClickAliasedGroup,
+    cls=aliases.ClickAliasedGroup,
     help="Manage repository entries in the settings file",
 )
 def repo_group():
@@ -252,7 +253,7 @@ def list_repos(ctx: click.Context, output: str, show_sensitive: bool) -> None:
 
 
 @repo_group.command("add", help="Add a repository entry to the settings file")
-@output_option
+@base.output_option
 @click.argument("repo", type=str, required=True)
 @click.option(
     "-d",
@@ -302,7 +303,7 @@ def add_repo(
 
     save_config(config, ctx.obj.cfg_path)
     if output.lower() == "json":
-        show_resource(repo_config, output)
+        table.show_resource(repo_config, output)
     else:
         click.echo(f"repo '{repo}' set")
 

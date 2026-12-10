@@ -17,7 +17,7 @@
 import signal
 import subprocess
 import threading
-from unittest.mock import MagicMock
+from unittest import mock
 
 import pytest
 
@@ -93,7 +93,7 @@ class TestPackerBuilder:
         assert errors[0].returncode == 1
 
     def test_build_after_cancel_does_not_start_packer(self, monkeypatch) -> None:
-        popen = MagicMock()
+        popen = mock.MagicMock()
         monkeypatch.setattr(packer.subprocess, "Popen", popen)
         builder = packer.PackerBuilder()
         builder.cancel()

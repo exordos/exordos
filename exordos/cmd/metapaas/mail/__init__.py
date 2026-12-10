@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import rich_click as click
 
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.metapaas.mail.accounts import commands as accounts_commands
 from exordos.cmd.metapaas.mail.instances import commands as instances_commands
 from exordos.cmd.metapaas.mail.versions import commands as versions_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group(

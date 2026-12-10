@@ -4,7 +4,7 @@
 import http.server
 import json
 import os
-from pathlib import Path
+import pathlib
 import re
 import ssl
 import statistics
@@ -35,7 +35,7 @@ def check_abi(bundle):
 
 def check_runtime(binary):
     with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
+        root = pathlib.Path(directory)
         config = root / "config.yaml"
         config.write_text("{}\n")
         environment = os.environ | {
@@ -140,7 +140,7 @@ def check_runtime(binary):
 
 
 if __name__ == "__main__":
-    binary = Path(sys.argv[1]).resolve()
+    binary = pathlib.Path(sys.argv[1]).resolve()
     if "--abi" in sys.argv[2:]:
         check_abi(binary.parent)
     check_runtime(binary)

@@ -13,8 +13,7 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from unittest.mock import call as mock_call
-from unittest.mock import patch
+from unittest import mock
 
 from exordos.common import crypto
 
@@ -33,10 +32,10 @@ class TestWriteRootOwnedFile:
                 written["content"] = open(cmd[4]).read()
                 written["dest"] = cmd[5]
 
-        with patch.object(crypto, "run_command", side_effect=fake_run) as run_mock:
+        with mock.patch.object(crypto, "run_command", side_effect=fake_run) as run_mock:
             crypto.write_root_owned_file("hello world\n", dest_path, mode="644")
 
-        assert run_mock.call_args_list[0] == mock_call(
+        assert run_mock.call_args_list[0] == mock.call(
             ["sudo", "mkdir", "-p", str(tmp_path / "etc" / "exordos_universal_agent")]
         )
         assert written["content"] == "hello world\n"
@@ -45,7 +44,7 @@ class TestWriteRootOwnedFile:
     def test_installs_with_given_mode(self, tmp_path) -> None:
         dest_path = str(tmp_path / "node_private_key")
 
-        with patch.object(crypto, "run_command") as run_mock:
+        with mock.patch.object(crypto, "run_command") as run_mock:
             crypto.write_root_owned_file("secret\n", dest_path, mode="600")
 
         install_call = run_mock.call_args_list[-1][0][0]
@@ -58,7 +57,7 @@ class TestWriteRootOwnedFile:
         # cp/root's umask would otherwise produce.
         dest_path = str(tmp_path / "some_file")
 
-        with patch.object(crypto, "run_command") as run_mock:
+        with mock.patch.object(crypto, "run_command") as run_mock:
             crypto.write_root_owned_file("content\n", dest_path)
 
         install_call = run_mock.call_args_list[-1][0][0]
@@ -75,7 +74,7 @@ class TestWriteAgentPrivateKey:
                 written["content"] = open(cmd[4]).read()
                 written["mode"] = cmd[3]
 
-        with patch.object(crypto, "run_command", side_effect=fake_run):
+        with mock.patch.object(crypto, "run_command", side_effect=fake_run):
             crypto.write_agent_private_key("s3cr3t==", key_path)
 
         assert written["content"] == "s3cr3t=="

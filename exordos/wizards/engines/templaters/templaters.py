@@ -83,7 +83,7 @@ class JinjaTemplateEngine(base.AbstractEngine):
         # Save rendered files to have an ability to rollback
         saved_files = []
 
-        for source_path, target_path in zip(template_files, target_files):
+        for source_path, target_path in zip(template_files, target_files, strict=False):
             if (
                 not self._force
                 and os.path.exists(target_path)

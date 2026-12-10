@@ -12,9 +12,11 @@
 
 import rich_click as click
 
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.dns.domains import commands as domains_commands
 from exordos.cmd.dns.records import commands as records_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group("dns", cls=ClickAliasedGroup, help="dns group in the Exordos installation")

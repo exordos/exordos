@@ -453,7 +453,7 @@ def get_domain_ip(name: str) -> tp.Optional[str]:
         return
 
     # Actually it's not right solution but for simplicity keep it.
-    for mac, net in zip(mac_addresses, networs):
+    for mac, net in zip(mac_addresses, networs, strict=False):
         out = subprocess.check_output(
             ["sudo", "virsh", "net-dhcp-leases", net],
         )

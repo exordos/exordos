@@ -14,10 +14,10 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 import json
-from types import SimpleNamespace
+import types
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.cmd.compute.nodes import commands
@@ -34,10 +34,10 @@ def _invoke_add(command, extra_args: list[str]):
             commands.base_client, "add_entity", return_value=NODE
         ) as add_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             command,
             ["--project-id", PROJECT_ID, "--image", "ubuntu", *extra_args],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     return result, add_entity
 
@@ -48,10 +48,10 @@ def _invoke_info(details: dict, extra_args=()):
         mock.patch.object(commands.base_client, "get_entity", return_value=NODE),
         mock.patch.object(commands.base_client, "action_entity", return_value=details),
     ):
-        return CliRunner().invoke(
+        return testing.CliRunner().invoke(
             commands.info_cmd,
             [NODE["name"], *extra_args],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
 
@@ -115,10 +115,10 @@ def _invoke_update(command, extra_args: list[str]):
             commands.base_client, "update_entity", return_value=NODE
         ) as update_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             command,
             ["-u", NODE["uuid"], *extra_args],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     return result, update_entity
 
@@ -157,10 +157,10 @@ def test_update_cmd_rejects_invalid_hostname_before_api_lookup() -> None:
         mock.patch.object(commands.base_client, "get_user_api_client") as get_client,
         mock.patch.object(commands.base_client, "get_entity") as get_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             ["-u", NODE["uuid"], "--hostname", "bad_host"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code != 0
@@ -177,7 +177,7 @@ def test_add_or_update_cmd_rejects_invalid_hostname_on_update() -> None:
         ) as get_entity,
         mock.patch.object(commands.base_client, "update_entity") as update_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.add_or_update_node_cmd,
             [
                 "--uuid",
@@ -189,7 +189,7 @@ def test_add_or_update_cmd_rejects_invalid_hostname_on_update() -> None:
                 "--hostname",
                 "bad_host",
             ],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code != 0
@@ -217,10 +217,10 @@ def test_add_cmd_json_wait_prints_only_final_resource():
         ),
         mock.patch.object(commands.time, "sleep"),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.add_cmd,
             ["--project-id", PROJECT_ID, "--image", "ubuntu", "--wait", "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code == 0, result.output
@@ -236,10 +236,10 @@ def test_show_cmd_json_gets_only_node(command, identifier):
         mock.patch.object(commands.base_client, "get_entity", return_value=NODE) as get,
         mock.patch.object(commands.base_client, "action_entity") as action,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.cn_group,
             [command, identifier, "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code == 0, result.output
@@ -269,7 +269,7 @@ def test_show_cmd_json_gets_only_node(command, identifier):
     ],
 )
 def test_json_output_root_diagnostics_use_stderr(tmp_path, args):
-    from exordos.cmd.cli import exordos
+    from exordos.cmd import cli
     from exordos.cmd.version import commands as version_commands
 
     with (
@@ -282,8 +282,8 @@ def test_json_output_root_diagnostics_use_stderr(tmp_path, args):
             version_commands.requests, "get", side_effect=ValueError("offline")
         ),
     ):
-        result = CliRunner().invoke(
-            exordos,
+        result = testing.CliRunner().invoke(
+            cli.exordos,
             [
                 "--config",
                 str(tmp_path / "missing.yaml"),
@@ -302,19 +302,19 @@ def test_json_output_root_diagnostics_use_stderr(tmp_path, args):
 
 @pytest.mark.parametrize("module", ["elements", "manifests"])
 def test_show_cmd_em_json_prints_only_resource(module):
-    from importlib import import_module
+    import importlib
 
-    cmd = import_module(f"exordos.cmd.em.{module}.commands")
+    cmd = importlib.import_module(f"exordos.cmd.em.{module}.commands")
     entity = {**NODE, "resources": {"nested": [True, None, 3]}}
     with (
         mock.patch.object(cmd.base_client, "get_user_api_client"),
         mock.patch.object(cmd.base_client, "get_entity", return_value=entity),
         mock.patch.object(cmd.base_client, "list_entities") as listing,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             cmd.show_cmd,
             [NODE["uuid"], "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == entity
@@ -322,19 +322,19 @@ def test_show_cmd_em_json_prints_only_resource(module):
 
 
 def test_show_cmd_json_rejects_ambiguous_lookup():
-    from exordos.cmd.base import create_entity_group
+    from exordos.cmd import base
 
-    group = create_entity_group("resource", "/resources/", {}, lookup_field="uuid")
+    group = base.create_entity_group("resource", "/resources/", {}, lookup_field="uuid")
     with (
         mock.patch.object(commands.base_client, "get_user_api_client"),
         mock.patch.object(
             commands.base_client, "list_entities", return_value=[NODE, NODE]
         ),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             group,
             ["show", NODE["uuid"], "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code != 0
     assert result.stdout == ""
@@ -371,7 +371,9 @@ def test_update_cmd_json_wait_prints_only_final_resource(command):
         mock.patch.object(commands.base_client, "update_entity", return_value=pending),
         mock.patch.object(commands.time, "sleep"),
     ):
-        result = CliRunner().invoke(command, args, obj=SimpleNamespace(auth_data={}))
+        result = testing.CliRunner().invoke(
+            command, args, obj=types.SimpleNamespace(auth_data={})
+        )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == active
     assert "Waiting for node" in result.stderr
@@ -394,8 +396,10 @@ def test_add_or_update_cmd_json_preserves_format(scenario):
     ):
         if scenario == "missing":
             get.side_effect = bazooka_exc.NotFoundError(mock.Mock())
-        result = CliRunner().invoke(
-            commands.add_or_update_node_cmd, args, obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.add_or_update_node_cmd,
+            args,
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == NODE

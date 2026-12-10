@@ -13,11 +13,11 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from types import SimpleNamespace
+import types
 from unittest import mock
 
 from bazooka import exceptions as bazooka_exc
-from click.testing import CliRunner
+from click import testing
 import pytest
 import yaml
 
@@ -47,8 +47,10 @@ def test_manifest_cmd_prints_only_manifest(target, suffix) -> None:
             ],
         ) as get_entity,
     ):
-        result = CliRunner().invoke(
-            commands.ee_group, ["manifest", target], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.ee_group,
+            ["manifest", target],
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert yaml.safe_load(result.output) == manifest
@@ -70,8 +72,10 @@ def test_manifest_cmd_missing_manifest_reference() -> None:
             commands.base_client, "get_entity", return_value=EMPTY
         ) as get_entity,
     ):
-        result = CliRunner().invoke(
-            commands.ee_group, ["manifest", "empty"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.ee_group,
+            ["manifest", "empty"],
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1
     assert "Element empty has no manifest reference" in result.output
@@ -85,8 +89,8 @@ def test_list_cmd_orders_elements_by_name() -> None:
             commands.base_client, "list_entities", return_value=[EMPTY, DEPENDENT]
         ),
     ):
-        result = CliRunner().invoke(
-            commands.ee_group, ["list"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.ee_group, ["list"], obj=types.SimpleNamespace(auth_data={})
         )
 
     assert result.exit_code == 0, result.output
@@ -104,8 +108,8 @@ def _invoke_clear(listings: list, action_side_effect=None, args=()) -> tuple:
         ) as action_entity,
         mock.patch.object(commands.time, "sleep"),
     ):
-        result = CliRunner().invoke(
-            commands.clear, ["-y", *args], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.clear, ["-y", *args], obj=types.SimpleNamespace(auth_data={})
         )
     return result, list_entities, action_entity
 
@@ -197,10 +201,10 @@ def test_install_cmd_accepts_names_uuid_and_manifest_in_order(tmp_path) -> None:
     ):
         client = get_client.return_value
         client.get.return_value = {**EMPTY, "uuid": element_uuid}
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.install_cmd,
             ["empty", str(manifest), element_uuid, "dependent", "--version", "1.0.0"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert install.call_args_list == [
@@ -227,10 +231,10 @@ def test_install_cmd_stops_on_first_failure() -> None:
             commands.repo_utils, "install_element", side_effect=RuntimeError("failed")
         ) as install,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.install_cmd,
             ["empty", "dependent"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code != 0
     assert str(result.exception) == "failed"
@@ -247,8 +251,8 @@ def test_install_cmd_preserves_interactive_selection() -> None:
         mock.patch.object(commands.repo_utils, "install_element") as install,
     ):
         picker.return_value.ask.return_value = "empty"
-        result = CliRunner().invoke(
-            commands.install_cmd, [], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.install_cmd, [], obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     install.assert_called_once()
@@ -273,10 +277,10 @@ def test_install_cmd_expands_name_globs(pattern) -> None:
         ) as select,
         mock.patch.object(commands.repo_utils, "install_element") as install,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.install_cmd,
             [pattern, "ecosystem_ui_*", "ecosystem_ui_a", "--version", "1.0.0"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     listing.assert_called_once()
@@ -309,8 +313,8 @@ def test_install_cmd_selects_release_channel(args, expected) -> None:
         ),
         mock.patch.object(commands.repo_utils, "install_element") as install,
     ):
-        result = CliRunner().invoke(
-            commands.install_cmd, args, obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.install_cmd, args, obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     install.assert_called_once_with(get_client.return_value, expected)
@@ -319,7 +323,7 @@ def test_install_cmd_selects_release_channel(args, expected) -> None:
 
 def test_install_cmd_dev_rejects_explicit_version() -> None:
     with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.install_cmd, ["--dev", "--version", "1.0.0", "empty"]
         )
     assert result.exit_code == 2
@@ -330,7 +334,7 @@ def test_install_cmd_dev_rejects_explicit_version() -> None:
 def test_install_cmd_dev_rejects_manifest_path(tmp_path) -> None:
     manifest = tmp_path / "element.yaml"
     manifest.write_text("name: empty\nversion: 1.0.0\n")
-    result = CliRunner().invoke(commands.install_cmd, ["--dev", str(manifest)])
+    result = testing.CliRunner().invoke(commands.install_cmd, ["--dev", str(manifest)])
     assert result.exit_code == 2
     assert "--dev cannot be used with manifest paths" in result.output
 
@@ -358,8 +362,8 @@ def test_update_cmd_glob_only_updates_installed_elements() -> None:
             for name in ("ui_current", "ui_legacy")
         ]
         select.side_effect = [{"uuid": "new", "version": "2.0.0"}, None]
-        result = CliRunner().invoke(
-            commands.update_cmd, ["-y", "ui_*"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.update_cmd, ["-y", "ui_*"], obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     assert current.call_args_list == [
@@ -383,8 +387,8 @@ def test_install_update_cmd_unmatched_glob_fails_before_changes(command) -> None
         mock.patch.object(commands.repo_utils, "install_element") as install,
         mock.patch.object(commands, "_update_element_by_uuid_or_name") as update,
     ):
-        result = CliRunner().invoke(
-            command, ["empty", "missing_*"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            command, ["empty", "missing_*"], obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 1
     assert "No elements match pattern 'missing_*'" in result.output
@@ -427,10 +431,10 @@ def test_install_cmd_glob_handles_installed_name_conflict(
             commands.base_client, "action_entity", side_effect=[error, None]
         ) as install,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.install_cmd,
             ["ecosystem_ui_*"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == expected_code, result.output
     assert install.call_count == expected_calls
@@ -473,7 +477,9 @@ def test_install_update_cmd_glob_preserves_name_dispatch(
         args = ["111*" if uuid_name else "ui_*"]
         if command is commands.update_cmd:
             args.append("-y")
-        result = CliRunner().invoke(command, args, obj=SimpleNamespace(auth_data={}))
+        result = testing.CliRunner().invoke(
+            command, args, obj=types.SimpleNamespace(auth_data={})
+        )
     assert result.exit_code == 0, result.output
     get_client.return_value.get.assert_not_called()
     upload.assert_not_called()
@@ -529,8 +535,8 @@ def test_update_cmd_glob_continues_after_only_installed_version() -> None:
         mock.patch.object(commands.base_client, "list_entities", side_effect=listing),
         mock.patch.object(commands.base_client, "action_entity") as action,
     ):
-        result = CliRunner().invoke(
-            commands.update_cmd, ["ui_*", "-y"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.update_cmd, ["ui_*", "-y"], obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     assert "ui_a (1.0.0) is already up to date" in result.output
@@ -567,8 +573,8 @@ def test_update_cmd_selects_release_channel(args, expected) -> None:
         ),
         mock.patch.object(commands.base_client, "action_entity") as action,
     ):
-        result = CliRunner().invoke(
-            commands.update_cmd, args, obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            commands.update_cmd, args, obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     assert action.call_args.kwargs["target"] == expected
@@ -588,10 +594,10 @@ def test_update_cmd_dev_does_not_downgrade() -> None:
         ),
         mock.patch.object(commands.base_client, "action_entity") as action,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             ["--dev", "-y", "empty"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert "already up to date" in result.output
@@ -642,10 +648,10 @@ def test_update_cmd_invalid_installed_version_reports_element():
         ),
         mock.patch.object(commands.base_client, "action_entity") as action,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             ["--dev", "-y", "empty"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1
     assert (
@@ -657,7 +663,7 @@ def test_update_cmd_invalid_installed_version_reports_element():
 
 def test_update_cmd_dev_rejects_explicit_version() -> None:
     with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd, ["--dev", "--version", "1.0.0", "empty"]
         )
     assert result.exit_code == 2
@@ -668,7 +674,7 @@ def test_update_cmd_dev_rejects_explicit_version() -> None:
 def test_update_cmd_dev_rejects_manifest_path(tmp_path) -> None:
     manifest = tmp_path / "element.yaml"
     manifest.write_text("name: empty\nversion: 1.0.0\n")
-    result = CliRunner().invoke(commands.update_cmd, ["--dev", str(manifest)])
+    result = testing.CliRunner().invoke(commands.update_cmd, ["--dev", str(manifest)])
     assert result.exit_code == 2
     assert "--dev cannot be used with manifest paths" in result.output
 
@@ -688,10 +694,10 @@ def test_update_cmd_tags_without_version_update(target, options, tags):
         mock.patch.object(commands, "_update_element_by_uuid_or_name") as upgrade,
         mock.patch.object(commands, "show_resource"),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.ee_group,
             ["update", target, *options],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     update.assert_called_once_with(
@@ -706,10 +712,10 @@ def test_update_cmd_tags_without_version_update(target, options, tags):
 )
 def test_update_cmd_tags_rejects_invalid_options_before_request(args):
     with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             [*args, "--tag", "prod"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2, result.output
     get_client.assert_not_called()
@@ -719,10 +725,10 @@ def test_update_cmd_tags_rejects_manifest_before_request(tmp_path):
     manifest = tmp_path / "manifest.yaml"
     manifest.write_text("name: demo")
     with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             [str(manifest), "--tag", "prod"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2, result.output
     get_client.assert_not_called()
@@ -743,10 +749,10 @@ def test_update_cmd_tags_glob_updates_only_installed_elements_once():
         mock.patch.object(commands, "_update_element_by_uuid_or_name") as upgrade,
         mock.patch.object(commands, "show_resource"),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             ["demo-*", "demo-a", "--tag", "prod"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert update.call_count == 1
@@ -805,10 +811,10 @@ def test_install_update_add_tags_with_version_change(source, operation, tmp_path
         args = [argument, "--add-tag", "env:prod", "--add-tag", "team a"]
         if operation == "update":
             args.append("-y")
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd if operation == "update" else commands.install_cmd,
             args,
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     if operation == "install":
@@ -833,10 +839,10 @@ def test_install_update_add_tags_with_version_change(source, operation, tmp_path
 @pytest.mark.parametrize("options", [["--tag", "replace"], ["--clear-tags"]])
 def test_update_add_tags_rejects_tag_only_options(options):
     with mock.patch.object(commands.base_client, "get_user_api_client") as client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.update_cmd,
             ["demo", "--add-tag", "new", *options],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2
     assert "--add-tag cannot be combined" in result.output

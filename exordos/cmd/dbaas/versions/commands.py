@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from exordos import constants as c
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 
 ENTITY = "version"
 ENTITY_COLLECTION = c.PG_VERSION_COLLECTION
@@ -28,6 +28,6 @@ FIELDS_MAP = {
 }
 
 # Versions are provided by the dbaas element itself, so they are read only here.
-versions_group = create_entity_group(
+versions_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_delete_command=False
 )

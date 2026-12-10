@@ -24,8 +24,7 @@ import typing as tp
 from exordos import logger as logger_base
 from exordos import utils
 from exordos.backup import base
-from exordos.common.table import get_table
-from exordos.common.table import print_table
+from exordos.common import table as common_table
 from exordos.infra.libvirt import libvirt
 
 
@@ -159,7 +158,7 @@ class AbstractQcowBackuper(base.AbstractBackuper):
         domains: tp.List[str],
         encryption: base.EncryptionCreds | None = None,
     ) -> None:
-        table = get_table(
+        table = common_table.get_table(
             "domain", "time start", "time end", "duration (s)", "size", "status"
         )
 
@@ -180,4 +179,4 @@ class AbstractQcowBackuper(base.AbstractBackuper):
 
         self._logger.info(f"Summary: {backup_path}")
 
-        print_table(table)
+        common_table.print_table(table)

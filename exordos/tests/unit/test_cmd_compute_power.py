@@ -13,10 +13,10 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from types import SimpleNamespace
+import types
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos import constants as c
@@ -52,10 +52,10 @@ def test_power_cmd_invokes_action(group, collection, command, action) -> None:
             common.base_client, "action_entity", return_value=ENTITY
         ) as action_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             group,
             [command, ENTITY["name"]],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code == 0, result.output

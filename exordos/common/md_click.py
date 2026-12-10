@@ -17,7 +17,7 @@
 import os
 import pathlib
 
-from rich_click.rich_context import RichContext
+from rich_click import rich_context
 
 from exordos import utils
 
@@ -61,7 +61,7 @@ def command_path(ctx) -> str:
 
 
 def recursive_help(cmd, parent=None):
-    ctx = RichContext(
+    ctx = rich_context.RichContext(
         cmd,
         info_name=cmd.name,
         parent=parent,

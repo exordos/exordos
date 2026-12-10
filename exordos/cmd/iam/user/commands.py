@@ -21,10 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "user"
 ENTITY_COLLECTION = c.USER_COLLECTION
@@ -37,11 +35,11 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-users_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+users_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 @click.command("add", help=f"Add a new {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -175,7 +173,7 @@ def add_cmd(
         data["otp_secret"] = otp_secret
 
     entity = base_client.add_entity(client, ENTITY_COLLECTION, data)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @users_group.command("reset_password", help=f"Reset password of the {ENTITY}")
@@ -349,7 +347,7 @@ def info_cmd(ctx: click.Context, user: str, output: str) -> None:
     roles = base_client.list_entities(client, c.ROLE_COLLECTION)
     roles = [role for role in roles if role["uuid"] in roles_uuids]
 
-    show_data(
+    table.show_data(
         {
             "user": {k: v for k, v in user_data.items() if k in user_fields},
             "orgs": user_organizations,
@@ -363,7 +361,7 @@ def info_cmd(ctx: click.Context, user: str, output: str) -> None:
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -443,7 +441,7 @@ def update_cmd(
         return
 
     entity = base_client.update_entity(client, ENTITY_COLLECTION, uuid, data)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @users_group.command(

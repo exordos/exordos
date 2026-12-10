@@ -15,17 +15,17 @@
 #    under the License.
 from __future__ import annotations
 
-from types import SimpleNamespace
+import types
 from unittest import mock
 import uuid
 
-from click import ClickException
-from click.testing import CliRunner
+import click
+from click import testing
 import pytest
 
-from exordos.cmd.iam import iam_group
+from exordos.cmd import iam
 from exordos.cmd.iam.user import commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 
 @pytest.mark.parametrize("interactive", [False, True])
@@ -40,10 +40,10 @@ def test_change_password_sends_user_and_passwords(interactive: bool) -> None:
         mock.patch("questionary.password") as password,
     ):
         password.return_value.ask.return_value = "new-password"
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             args,
-            obj=ContextObject(
+            obj=cmd_context.ContextObject(
                 auth_data={},
                 cfg_path=None,
                 developer_key_path=None,
@@ -72,10 +72,10 @@ def test_change_password_sends_user_and_passwords(interactive: bool) -> None:
 def test_admin_change_email_sends_only_new_email(group: str) -> None:
     user = uuid.uuid4()
     with mock.patch.object(commands, "base_client") as client:
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             [group, "admin_change_email", str(user), "--email", "new@example.com"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.exception
     client.action_entity.assert_called_once_with(
@@ -94,10 +94,10 @@ def test_admin_change_email_sends_only_new_email(group: str) -> None:
 )
 def test_admin_change_email_rejects_missing_or_invalid_arguments(args) -> None:
     with mock.patch.object(commands, "base_client") as client:
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             ["u", "admin_change_email", *args],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2
     client.get_user_api_client.assert_not_called()
@@ -106,9 +106,9 @@ def test_admin_change_email_rejects_missing_or_invalid_arguments(args) -> None:
 
 def test_admin_change_email_does_not_report_success_on_api_error() -> None:
     with mock.patch.object(commands, "base_client") as client:
-        client.action_entity.side_effect = ClickException("Permission denied")
-        result = CliRunner().invoke(
-            iam_group,
+        client.action_entity.side_effect = click.ClickException("Permission denied")
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             [
                 "u",
                 "admin_change_email",
@@ -116,7 +116,7 @@ def test_admin_change_email_does_not_report_success_on_api_error() -> None:
                 "--email",
                 "new@example.com",
             ],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1
     assert "Permission denied" in result.output
@@ -135,11 +135,11 @@ def test_request_email_change_sends_credentials(interactive, otp_code) -> None:
         args.extend(["--otp-code", otp_code])
         data["otp_code"] = otp_code
     with mock.patch.object(commands, "base_client") as client:
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             args,
             input="current-password\n" if interactive else None,
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.exception
     client.action_entity.assert_called_once_with(
@@ -160,11 +160,11 @@ def test_confirm_email_change_sends_code(interactive) -> None:
     if not interactive:
         args.extend(["--code", "single-use-code"])
     with mock.patch.object(commands, "base_client") as client:
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             args,
             input="single-use-code\n" if interactive else None,
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.exception
     client.action_entity.assert_called_once_with(
@@ -187,11 +187,11 @@ def test_confirm_email_change_sends_code(interactive) -> None:
 )
 def test_email_change_aborted_prompt_does_not_call_api(command, args) -> None:
     with mock.patch.object(commands, "base_client") as client:
-        result = CliRunner().invoke(
-            iam_group,
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             ["u", command, str(uuid.uuid4()), *args],
             input="",
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1
     client.action_entity.assert_not_called()
@@ -209,11 +209,11 @@ def test_email_change_aborted_prompt_does_not_call_api(command, args) -> None:
 )
 def test_email_change_api_error_does_not_report_success(command, args) -> None:
     with mock.patch.object(commands, "base_client") as client:
-        client.action_entity.side_effect = ClickException("Request rejected")
-        result = CliRunner().invoke(
-            iam_group,
+        client.action_entity.side_effect = click.ClickException("Request rejected")
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
             ["u", command, str(uuid.uuid4()), *args],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1
     assert "Request rejected" in result.output

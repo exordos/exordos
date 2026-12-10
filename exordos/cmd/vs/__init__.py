@@ -12,10 +12,12 @@
 
 import rich_click as click
 
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.vs.profiles import commands as profiles_commands
 from exordos.cmd.vs.values import commands as values_commands
 from exordos.cmd.vs.vars import commands as vars_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group("vs", cls=ClickAliasedGroup, help="vs group in the Exordos installation")

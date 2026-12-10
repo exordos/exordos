@@ -15,7 +15,7 @@
 #    under the License.
 from __future__ import annotations
 
-from contextlib import redirect_stdout
+import contextlib
 import sys
 import uuid as sys_uuid
 
@@ -34,7 +34,7 @@ def auth_group():
 @click.command("login", help="Authenticate and print the access token")
 @click.pass_context
 def login_cmd(ctx: click.Context) -> None:
-    with redirect_stdout(sys.stderr):
+    with contextlib.redirect_stdout(sys.stderr):
         client = base_client.get_user_api_client(ctx.obj.auth_data)
         client._auth.authenticate()
         token = client._auth.get_auth_header()["Authorization"].removeprefix("Bearer ")

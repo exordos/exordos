@@ -26,8 +26,7 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos import utils
-from exordos.common.table import get_table
-from exordos.common.table import print_table
+from exordos.common import table as common_table
 from exordos.infra.libvirt import libvirt
 
 
@@ -82,7 +81,7 @@ def _do_backup(
 ) -> None:
     os.makedirs(backup_path, exist_ok=True)
 
-    table = get_table()
+    table = common_table.get_table()
     table.add_column("domain")
     table.add_column("time start")
     table.add_column("time end")
@@ -115,7 +114,7 @@ def _do_backup(
         table.add_row(domain, ts, te, f"{duration}", size, status)
 
     click.echo(f"Summary: {backup_path}")
-    print_table(table)
+    common_table.print_table(table)
 
     if not compress:
         return

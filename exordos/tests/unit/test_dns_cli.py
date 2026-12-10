@@ -18,12 +18,12 @@ from __future__ import annotations
 import json
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos import constants as c
-from exordos.cmd.dns import dns_group
-from exordos.common.cmd_context import ContextObject
+from exordos.cmd import dns
+from exordos.common import cmd_context
 
 UUID = "11111111-1111-1111-1111-111111111111"
 RECORD_UUID = "22222222-2222-2222-2222-222222222222"
@@ -45,10 +45,10 @@ def test_info_cmd_shows_domain_and_records(command, output, records_present):
         "exordos.cmd.dns.domains.commands.base_client.get_user_api_client",
         return_value=client,
     ):
-        result = CliRunner().invoke(
-            dns_group,
+        result = testing.CliRunner().invoke(
+            dns.dns_group,
             ["domains", command, "example.com", "-o", output],
-            obj=ContextObject(
+            obj=cmd_context.ContextObject(
                 auth_data={},
                 cfg_path=None,
                 developer_key_path=None,
@@ -82,8 +82,8 @@ def test_add_cmd_json_preserves_record(output):
         mock.patch.object(commands.base_client, "get_user_api_client"),
         mock.patch.object(commands.base_client, "add_entity", return_value=entity),
     ):
-        result = CliRunner().invoke(
-            dns_group,
+        result = testing.CliRunner().invoke(
+            dns.dns_group,
             [
                 "records",
                 "add",

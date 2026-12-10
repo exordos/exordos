@@ -18,7 +18,7 @@ import os
 import shutil
 import tempfile
 import typing as tp
-from unittest.mock import patch
+from unittest import mock
 
 import git
 
@@ -94,7 +94,7 @@ class TestDependency:
             "/tmp",
         )
 
-        with patch("bazooka.get") as mock_get:
+        with mock.patch("bazooka.get") as mock_get:
             response = mock_get.return_value.__enter__.return_value
             response.iter_content.return_value = [b"first chunk", b"second chunk"]
 
@@ -124,7 +124,7 @@ class TestDependency:
         ) -> None:
             os.makedirs(repo_dir, exist_ok=True)
 
-        with patch.object(
+        with mock.patch.object(
             git.Repo, "clone_from", side_effect=mock_clone_func
         ) as mock_clone:
             dep = deps.GitDependency.from_config(

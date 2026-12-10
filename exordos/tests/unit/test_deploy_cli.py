@@ -19,17 +19,16 @@ import contextlib
 import ipaddress
 import json
 import pathlib
-from unittest.mock import MagicMock
-from unittest.mock import patch
+from unittest import mock
 import uuid as sys_uuid
 
 from bazooka import exceptions as bazooka_exc
 import click
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.cmd.deploy import commands as deploy_commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 from exordos.repo import utils as repo_utils
 
 
@@ -55,8 +54,8 @@ def _make_build_output(tmp_path: pathlib.Path) -> pathlib.Path:
     return tmp_path / "output"
 
 
-def _obj() -> ContextObject:
-    return ContextObject(
+def _obj() -> cmd_context.ContextObject:
+    return cmd_context.ContextObject(
         auth_data={"endpoint": "http://10.20.0.2:11010"},
         cfg_path=None,
         developer_key_path=None,
@@ -97,7 +96,7 @@ class TestIsLocalRealm:
             "current-realm": "foo",
             "realms": {"foo": {"local": True, "meta": {"cidr": "10.20.0.0/22"}}},
         }
-        with patch.object(
+        with mock.patch.object(
             deploy_commands,
             "_find_local_ip_in_network",
             return_value=ipaddress.IPv4Address("10.20.0.5"),
@@ -109,7 +108,7 @@ class TestIsLocalRealm:
             "current-realm": "foo",
             "realms": {"foo": {"local": True, "meta": {"cidr": "10.20.0.0/22"}}},
         }
-        with patch.object(
+        with mock.patch.object(
             deploy_commands, "_find_local_ip_in_network", return_value=None
         ):
             assert deploy_commands._is_local_realm(config) is False
@@ -125,7 +124,7 @@ class TestGetLocalHostBind:
             "current-realm": "foo",
             "realms": {"foo": {"meta": {"cidr": "10.20.0.0/22"}}},
         }
-        with patch.object(
+        with mock.patch.object(
             deploy_commands,
             "_find_local_ip_in_network",
             return_value=ipaddress.IPv4Address("10.20.0.5"),
@@ -137,7 +136,7 @@ class TestGetLocalHostBind:
             "current-realm": "foo",
             "realms": {"foo": {"meta": {"cidr": "10.20.0.0/22"}}},
         }
-        with patch.object(
+        with mock.patch.object(
             deploy_commands, "_find_local_ip_in_network", return_value=None
         ):
             with pytest.raises(click.ClickException, match="Unable to determine"):
@@ -146,11 +145,11 @@ class TestGetLocalHostBind:
 
 class TestFindOrUpdateRepository:
     def test_creates_when_missing_and_project_id_given(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = []
         project_id = sys_uuid.uuid4()
 
-        with patch.object(
+        with mock.patch.object(
             deploy_commands.base_client,
             "add_entity",
             return_value={"uuid": "new"},
@@ -178,11 +177,11 @@ class TestFindOrUpdateRepository:
         assert data["refresh_rate"] == 0
 
     def test_creates_when_missing_with_default_project_id(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = []
         project_id = sys_uuid.UUID(int=0)
 
-        with patch.object(
+        with mock.patch.object(
             deploy_commands.base_client,
             "add_entity",
             return_value={"uuid": "new"},
@@ -201,10 +200,10 @@ class TestFindOrUpdateRepository:
         assert data["project_id"] == str(project_id)
 
     def test_updates_existing(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"uuid": "existing"}]
 
-        with patch.object(
+        with mock.patch.object(
             deploy_commands.base_client,
             "update_entity",
             return_value={"uuid": "existing"},
@@ -227,7 +226,7 @@ class TestFindOrUpdateRepository:
         assert args[3]["refresh_rate"] == 0
 
     def test_multiple_matches_raises(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"uuid": "a"}, {"uuid": "b"}]
         with pytest.raises(click.ClickException, match="Multiple repositories"):
             repo_utils.ensure_repository(
@@ -242,12 +241,12 @@ class TestFindOrUpdateRepository:
 
 class TestWaitForRepositoryActive:
     def test_returns_when_active(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.get.return_value = {"status": "ACTIVE"}
         repo_utils.wait_for_repository_active(client, str(sys_uuid.uuid4()), timeout=5)
 
     def test_raises_on_error_status(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.get.return_value = {"status": "ERROR"}
         with pytest.raises(click.ClickException, match="is ERROR"):
             repo_utils.wait_for_repository_active(
@@ -255,7 +254,7 @@ class TestWaitForRepositoryActive:
             )
 
     def test_times_out_while_new(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.get.return_value = {"status": "NEW"}
         with pytest.raises(click.ClickException, match="Timed out"):
             repo_utils.wait_for_repository_active(
@@ -271,9 +270,9 @@ class TestDoUpload:
         return manifest
 
     def test_uploads_once_repository_is_active(self, tmp_path: pathlib.Path) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.get.return_value = {"status": "ACTIVE"}
-        with patch.object(repo_utils.base_client, "action_entity") as action:
+        with mock.patch.object(repo_utils.base_client, "action_entity") as action:
             repo_utils.do_upload(
                 client, str(sys_uuid.uuid4()), self._manifest(tmp_path)
             )
@@ -282,9 +281,9 @@ class TestDoUpload:
     def test_does_not_upload_into_a_new_repository(
         self, tmp_path: pathlib.Path
     ) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.get.return_value = {"status": "NEW"}
-        with patch.object(repo_utils.base_client, "action_entity") as action:
+        with mock.patch.object(repo_utils.base_client, "action_entity") as action:
             with pytest.raises(click.ClickException, match="Timed out"):
                 repo_utils.do_upload(
                     client, str(sys_uuid.uuid4()), self._manifest(tmp_path), timeout=-1
@@ -294,7 +293,7 @@ class TestDoUpload:
 
 def test_cleanup_existing_repo_elements_filters_by_repository_uri() -> None:
     repo_uuid = str(sys_uuid.uuid4())
-    client = MagicMock()
+    client = mock.MagicMock()
     client.filter.return_value = []
 
     deploy_commands._cleanup_existing_repo_elements(
@@ -312,7 +311,7 @@ def test_cleanup_existing_repo_elements_filters_by_repository_uri() -> None:
 class TestWaitForRepoElement:
     def test_returns_matching_element(self) -> None:
         repo_uuid = str(sys_uuid.uuid4())
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [
             {
                 "name": "foo",
@@ -328,7 +327,7 @@ class TestWaitForRepoElement:
         assert result["uuid"] == "e1"
 
     def test_times_out_when_not_found(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = []
         with pytest.raises(click.ClickException, match="Timed out"):
             repo_utils.wait_for_repo_element(
@@ -337,7 +336,7 @@ class TestWaitForRepoElement:
 
 
 def _bad_request(text: str) -> bazooka_exc.BadRequestError:
-    cause = MagicMock()
+    cause = mock.MagicMock()
     cause.response.status_code = 400
     cause.response.text = text
     return bazooka_exc.BadRequestError(cause)
@@ -345,12 +344,12 @@ def _bad_request(text: str) -> bazooka_exc.BadRequestError:
 
 class TestInstallElement:
     def test_install_element_success(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         repo_utils.install_element(client, "e1")
         client.do_action.assert_called_once()
 
     def test_install_element_already_installed(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.do_action.side_effect = _bad_request(
             '{"type":"ValidateException","code":10000001,'
             '"message":"validate error: Element must be uninstalled"}'
@@ -358,7 +357,7 @@ class TestInstallElement:
         repo_utils.install_element(client, "e1")
 
     def test_install_element_other_bad_request(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.do_action.side_effect = _bad_request('{"message":"other error"}')
         with pytest.raises(bazooka_exc.BadRequestError):
             repo_utils.install_element(client, "e1")
@@ -366,7 +365,7 @@ class TestInstallElement:
 
 class TestWaitForElementActive:
     def test_returns_when_active(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"name": "foo", "status": "ACTIVE"}]
         repo_utils.wait_for_element_active(client, "foo", "1.0.0", timeout=5)
 
@@ -378,7 +377,7 @@ class TestWaitForElementActive:
         unavailable = bazooka_exc.BaseHTTPException(
             requests.HTTPError(response=response)
         )
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.side_effect = [
             [{"status": "ACTIVE"}],
             unavailable,
@@ -386,7 +385,7 @@ class TestWaitForElementActive:
             [{"status": "ACTIVE"}],
             [{"status": "ACTIVE"}],
         ]
-        with patch("exordos.repo.utils.time.sleep"):
+        with mock.patch("exordos.repo.utils.time.sleep"):
             repo_utils.wait_for_element_active(
                 client, "core", "dev", 30, stable_checks=2
             )
@@ -395,27 +394,27 @@ class TestWaitForElementActive:
     def test_unavailable_api_still_obeys_deadline(self):
         import requests
 
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.side_effect = requests.ConnectionError("core restarting")
         with pytest.raises(click.ClickException, match="Timed out"):
             repo_utils.wait_for_element_active(client, "core", "dev", timeout=-1)
 
     def test_raises_on_error_status(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"name": "foo", "status": "ERROR"}]
         with pytest.raises(click.ClickException, match="failed to install"):
             repo_utils.wait_for_element_active(client, "foo", "1.0.0", timeout=5)
 
     def test_times_out(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"name": "foo", "status": "IN_PROGRESS"}]
         with pytest.raises(click.ClickException, match="Timed out"):
             repo_utils.wait_for_element_active(client, "foo", "1.0.0", timeout=-1)
 
     def test_stable_checks_returns_after_consecutive_active(self) -> None:
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = [{"name": "foo", "status": "ACTIVE"}]
-        with patch("exordos.repo.utils.time.sleep"):
+        with mock.patch("exordos.repo.utils.time.sleep"):
             repo_utils.wait_for_element_active(
                 client, "foo", "1.0.0", timeout=30, stable_checks=3
             )
@@ -430,11 +429,11 @@ class TestWaitForElementActive:
             {"name": "foo", "status": "ACTIVE"},
             {"name": "foo", "status": "ACTIVE"},
         ]
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.side_effect = [
             [{"name": "foo", "status": s["status"]}] for s in statuses
         ]
-        with patch("exordos.repo.utils.time.sleep"):
+        with mock.patch("exordos.repo.utils.time.sleep"):
             repo_utils.wait_for_element_active(
                 client, "foo", "1.0.0", timeout=30, stable_checks=3
             )
@@ -444,22 +443,22 @@ class TestWaitForElementActive:
 class TestDeployCmdPushMode:
     def test_rejects_non_http_driver(self, tmp_path: pathlib.Path) -> None:
         output_dir = _make_build_output(tmp_path)
-        fake_driver = MagicMock()
+        fake_driver = mock.MagicMock()
         fake_driver.elements_path = str(tmp_path / "some" / "local" / "path")
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "load_repo_driver_from_settings",
                 return_value=fake_driver,
             ),
-            patch.object(deploy_commands.repo_utils, "do_push") as do_push_mock,
+            mock.patch.object(deploy_commands.repo_utils, "do_push") as do_push_mock,
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd,
@@ -473,28 +472,30 @@ class TestDeployCmdPushMode:
 
     def test_pushes_then_deploys_when_http(self, tmp_path: pathlib.Path) -> None:
         output_dir = _make_build_output(tmp_path)
-        fake_driver = MagicMock()
+        fake_driver = mock.MagicMock()
         fake_driver.elements_path = "http://repo.example.com/exordos-elements"
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "load_repo_driver_from_settings",
                 return_value=fake_driver,
             ),
-            patch.object(deploy_commands.repo_utils, "do_push") as do_push_mock,
-            patch.object(
+            mock.patch.object(deploy_commands.repo_utils, "do_push") as do_push_mock,
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "ensure_repository",
                 return_value={"uuid": "repo-uuid"},
             ) as find_repo_mock,
-            patch.object(deploy_commands, "_deploy_element") as deploy_elements_mock,
+            mock.patch.object(
+                deploy_commands, "_deploy_element"
+            ) as deploy_elements_mock,
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd,
@@ -515,30 +516,30 @@ class TestDeployCmdPushMode:
     def _invoke_push_mode(
         self, output_dir: pathlib.Path, args: list[str], deploy_side_effect=None
     ):
-        fake_driver = MagicMock()
+        fake_driver = mock.MagicMock()
         fake_driver.elements_path = "http://repo.example.com/exordos-elements"
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "load_repo_driver_from_settings",
                 return_value=fake_driver,
             ),
-            patch.object(deploy_commands.repo_utils, "do_push"),
-            patch.object(
+            mock.patch.object(deploy_commands.repo_utils, "do_push"),
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "ensure_repository",
                 return_value={"uuid": "repo-uuid"},
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands, "_deploy_element", side_effect=deploy_side_effect
             ),
         ):
-            return CliRunner().invoke(
+            return testing.CliRunner().invoke(
                 deploy_commands.deploy_cmd,
                 ["-e", str(output_dir), "-t", "my-target", *args],
                 obj=_obj(),
@@ -573,7 +574,7 @@ class TestDeployCmdRealmValidation:
     def test_invalid_realm_raises(self, tmp_path: pathlib.Path) -> None:
         output_dir = _make_build_output(tmp_path)
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         result = runner.invoke(
             deploy_commands.deploy_cmd,
             ["-e", str(output_dir), "--realm", "nonexistent"],
@@ -588,11 +589,11 @@ class TestDeployCmdLocalMode:
     def test_errors_without_local_realm(self, tmp_path: pathlib.Path) -> None:
         output_dir = _make_build_output(tmp_path)
 
-        runner = CliRunner()
-        with patch.object(
+        runner = testing.CliRunner()
+        with mock.patch.object(
             deploy_commands.base_client,
             "get_user_api_client",
-            return_value=MagicMock(),
+            return_value=mock.MagicMock(),
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd, ["-e", str(output_dir)], obj=_obj()
@@ -608,29 +609,33 @@ class TestDeployCmdLocalMode:
         def fake_serve_directory(path, host, port=0):
             yield f"http://{host}:{port}/"
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(deploy_commands, "_is_local_realm", return_value=True),
-            patch.object(
+            mock.patch.object(deploy_commands, "_is_local_realm", return_value=True),
+            mock.patch.object(
                 deploy_commands, "_get_local_host_bind", return_value="192.168.1.5"
             ),
-            patch.object(deploy_commands, "_check_port_available") as port_check_mock,
-            patch.object(
+            mock.patch.object(
+                deploy_commands, "_check_port_available"
+            ) as port_check_mock,
+            mock.patch.object(
                 deploy_commands.local_server,
                 "serve_directory",
                 side_effect=fake_serve_directory,
             ) as serve_mock,
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "ensure_repository",
                 return_value={"uuid": "repo-uuid"},
             ) as find_repo_mock,
-            patch.object(deploy_commands, "_deploy_element") as deploy_elements_mock,
+            mock.patch.object(
+                deploy_commands, "_deploy_element"
+            ) as deploy_elements_mock,
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd,
@@ -663,29 +668,29 @@ class TestDeployCmdLocalMode:
             assert path.exists()
 
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(deploy_commands, "_is_local_realm", return_value=True),
-            patch.object(
+            mock.patch.object(deploy_commands, "_is_local_realm", return_value=True),
+            mock.patch.object(
                 deploy_commands, "_get_local_host_bind", return_value="192.168.1.5"
             ),
-            patch.object(deploy_commands, "_check_port_available"),
-            patch.object(
+            mock.patch.object(deploy_commands, "_check_port_available"),
+            mock.patch.object(
                 deploy_commands.local_server,
                 "serve_directory",
                 side_effect=fake_serve_directory,
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "ensure_repository",
                 return_value={"uuid": "repo-uuid"},
             ),
-            patch.object(deploy_commands, "_deploy_element"),
+            mock.patch.object(deploy_commands, "_deploy_element"),
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 deploy_commands.deploy_cmd,
                 ["-e", str(output_dir), "--delete-output"],
                 obj=_obj(),
@@ -698,18 +703,18 @@ class TestDeployCmdLocalMode:
         output_dir = _make_build_output(tmp_path)
         port = deploy_commands.DEFAULT_PORT
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(deploy_commands, "_is_local_realm", return_value=True),
-            patch.object(
+            mock.patch.object(deploy_commands, "_is_local_realm", return_value=True),
+            mock.patch.object(
                 deploy_commands, "_get_local_host_bind", return_value="192.168.1.5"
             ),
-            patch.object(
+            mock.patch.object(
                 deploy_commands,
                 "_check_port_available",
                 side_effect=click.ClickException(
@@ -719,7 +724,9 @@ class TestDeployCmdLocalMode:
                     "with a different port via the `--port` option."
                 ),
             ),
-            patch.object(deploy_commands.local_server, "serve_directory") as serve_mock,
+            mock.patch.object(
+                deploy_commands.local_server, "serve_directory"
+            ) as serve_mock,
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd,
@@ -739,29 +746,31 @@ class TestDeployCmdLocalMode:
         def fake_serve_directory(path, host, port=0):
             yield f"http://{host}:{port}/"
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
-            patch.object(
+            mock.patch.object(
                 deploy_commands.base_client,
                 "get_user_api_client",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(deploy_commands, "_is_local_realm", return_value=True),
-            patch.object(
+            mock.patch.object(deploy_commands, "_is_local_realm", return_value=True),
+            mock.patch.object(
                 deploy_commands, "_get_local_host_bind", return_value="192.168.1.5"
             ),
-            patch.object(deploy_commands, "_check_port_available") as port_check_mock,
-            patch.object(
+            mock.patch.object(
+                deploy_commands, "_check_port_available"
+            ) as port_check_mock,
+            mock.patch.object(
                 deploy_commands.local_server,
                 "serve_directory",
                 side_effect=fake_serve_directory,
             ) as serve_mock,
-            patch.object(
+            mock.patch.object(
                 deploy_commands.repo_utils,
                 "ensure_repository",
                 return_value={"uuid": "repo-uuid"},
             ) as find_repo_mock,
-            patch.object(deploy_commands, "_deploy_element"),
+            mock.patch.object(deploy_commands, "_deploy_element"),
         ):
             result = runner.invoke(
                 deploy_commands.deploy_cmd,
@@ -781,7 +790,7 @@ class TestDeployCmdLocalMode:
     def test_invalid_port_rejected(self, tmp_path: pathlib.Path) -> None:
         output_dir = _make_build_output(tmp_path)
 
-        runner = CliRunner()
+        runner = testing.CliRunner()
         result = runner.invoke(
             deploy_commands.deploy_cmd,
             ["-e", str(output_dir), "--port", "70000"],

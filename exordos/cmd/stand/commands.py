@@ -25,7 +25,7 @@ import subprocess
 import typing as tp
 import urllib.parse
 
-from click.core import ParameterSource
+from click import core
 import requests
 import rich.panel
 import rich.progress
@@ -34,19 +34,19 @@ import rich.table
 import rich_click as click
 import yaml
 
+from exordos import logger as exordos_logger
 from exordos import utils
 from exordos.builder import base as base_builder
 from exordos.cmd.compute.hypervisors import commands as hv_commands
 from exordos.cmd.settings import config as settings_config
-from exordos.cmd.stand.constants import Profile
+from exordos.cmd.stand import constants
+from exordos.common import crypto
 from exordos.common import ssh
 from exordos.common import status as status_lib
 from exordos.common import version as version_lib
-from exordos.common.crypto import write_agent_private_key
 import exordos.constants as c
 from exordos.infra.driver import libvirt as libvirt_infra
 from exordos.infra.libvirt import libvirt
-from exordos.logger import ClickLogger
 from exordos.repo import fs as repo_fs
 from exordos.stand import models as stand_models
 
@@ -342,7 +342,7 @@ def _bootstrap_element(
     force: bool,
     no_wait: bool,
 ) -> None:
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
 
     net_name = utils.installation_net_name(name)
     default_stand_network = stand_models.Network(
@@ -409,7 +409,7 @@ def _register_core(
 ) -> tuple[str, str, str]:
     from exordos.clients import ecosystem
 
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
     logger.info("Registering realm in ecosystem...")
 
     realm_uuid, realm_secret, tokens_dict = ecosystem.register_realm(
@@ -529,7 +529,7 @@ def _iam_default_client_settings() -> dict:
 
 
 def _save_admin_password_file(
-    path: str, admin_password: str, logger: ClickLogger
+    path: str, admin_password: str, logger: exordos_logger.ClickLogger
 ) -> None:
     password_path = pathlib.Path(path)
     if ".." in password_path.parts:
@@ -559,7 +559,7 @@ def _save_admin_password_file(
 def _bootstrap_core(
     image_path: str | None,
     image_uri: str | None,
-    profile: Profile,
+    profile: constants.Profile,
     name: str,
     stand_spec: tp.Dict[str, tp.Any] | None,
     stand_main_network: stand_models.Network,
@@ -588,7 +588,7 @@ def _bootstrap_core(
     idps: list[dict] | None = None,
     realm_ingress_ipv4: str | None = None,
 ) -> ipaddress.IPv4Address | None:
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
     logger.info("Starting exordos bootstrap in 'core' mode")
 
     if not hypervisors:
@@ -707,7 +707,7 @@ def _update_realm_config(
     cfg_path: str = c.CONFIG_FILE,
 ) -> None:
     """Update the realm entry in exordosctl.yaml after bootstrap."""
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
 
     with settings_config.locked_config(cfg_path) as config:
         _set_realm_config(config, realm_name, realm_ip, cidr, admin_password)
@@ -796,10 +796,10 @@ def _resolve_hypervisor_placement(
 )
 @click.option(
     "--profile",
-    default=Profile.SMALL.value,
+    default=constants.Profile.SMALL.value,
     show_default=True,
     help="Profile for the installation.",
-    type=click.Choice([p.value for p in Profile]),
+    type=click.Choice([p.value for p in constants.Profile]),
 )
 @click.option(
     "--root-disk-size",
@@ -1195,7 +1195,7 @@ def bootstrap_cmd(
         if not elements:
             elements = tuple(realm_spec_data.get("elements", []))
 
-    profile = Profile[profile.upper()]
+    profile = constants.Profile[profile.upper()]
 
     # Determine the IP address for the core VM
     if core_ip is None:
@@ -1318,7 +1318,10 @@ def bootstrap_cmd(
     }
     if realm_spec_data is not None:
         for field, value in realm_spec_data.get("hypervisor", {}).items():
-            if ctx.get_parameter_source(f"hyper_{field}") == ParameterSource.DEFAULT:
+            if (
+                ctx.get_parameter_source(f"hyper_{field}")
+                == core.ParameterSource.DEFAULT
+            ):
                 hypervisor_fields[field] = value
 
     # Single hypervisor at bootstrap time is supported at the moment
@@ -1461,7 +1464,7 @@ def bootstrap_cmd(
                 meta_file=agent_target.meta_file,
                 default_private_key_path=agent_target.default_private_key_path,
             )
-            write_agent_private_key(hyper_private_key, key_path=private_key_path)
+            crypto.write_agent_private_key(hyper_private_key, key_path=private_key_path)
             hv_commands.install_agent_systemd_unit(
                 exec_path=agent_target.exec_path,
                 config_path=agent_target.config_path,
@@ -1493,9 +1496,9 @@ def bootstrap_cmd(
     )
 
     if settings:
-        from exordos.cmd.settings.commands import init_config
+        from exordos.cmd.settings import commands
 
         ctx.invoke(
-            init_config,
+            commands.init_config,
         )
     return None

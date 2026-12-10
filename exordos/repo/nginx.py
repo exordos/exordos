@@ -29,7 +29,9 @@ from exordos import constants as c
 from exordos import logger as logger_base
 from exordos.builder import base as builder_base
 from exordos.repo import base
-from exordos.repo.utils import get_published
+from exordos.repo import utils
+
+_DEFAULT_LOGGER = logger_base.ClickLogger()
 
 
 class NginxRepoDriver(base.AbstractRepoDriver):
@@ -44,7 +46,7 @@ class NginxRepoDriver(base.AbstractRepoDriver):
         url: str,
         name: str = "nginx_repo",
         auth: tuple[str, str] | list[str, str] | None = None,
-        logger: logger_base.AbstractLogger = logger_base.ClickLogger(),
+        logger: logger_base.AbstractLogger = _DEFAULT_LOGGER,
     ):
         """Initialize the Nginx repo driver.
 
@@ -274,7 +276,7 @@ class NginxRepoDriver(base.AbstractRepoDriver):
                 os.path.basename(artifact) for artifact in getattr(element, category)
             ]
 
-        spec["published"] = get_published()
+        spec["published"] = utils.get_published()
 
         # Upload the inventory file
         response = self._session.put(

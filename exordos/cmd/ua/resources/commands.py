@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from exordos import constants as c
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 
 ENTITY = "resource"
 ENTITY_COLLECTION = c.ACTUAL_RESOURCE_COLLECTION
@@ -31,7 +31,7 @@ FIELDS_MAP = {
 }
 
 
-resources_group = create_entity_group(
+resources_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,

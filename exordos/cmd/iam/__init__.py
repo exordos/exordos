@@ -13,7 +13,7 @@
 import rich_click as click
 
 from exordos.clients import base_client
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.iam.client import commands as client_commands
 from exordos.cmd.iam.idp import commands as idp_commands
 from exordos.cmd.iam.organization import commands as organization_commands
@@ -25,6 +25,8 @@ from exordos.cmd.iam.role import commands as role_commands
 from exordos.cmd.iam.role_binding import commands as role_binding_commands
 from exordos.cmd.iam.token import commands as token_commands
 from exordos.cmd.iam.user import commands as user_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group("iam", cls=ClickAliasedGroup, help="iam group in the Exordos installation")
@@ -43,26 +45,26 @@ def introspect(ctx: click.Context) -> None:
 
 
 # 1
-iam_group.add_command(organization_commands.organizations_group, aliases=["o"])  # noqa
+iam_group.add_command(organization_commands.organizations_group, aliases=["o"])
 iam_group.add_command(
     organization_member_commands.organization_members_group, aliases=["om"]
-)  # noqa
-iam_group.add_command(project_commands.projects_group, aliases=["pr"])  # noqa
+)
+iam_group.add_command(project_commands.projects_group, aliases=["pr"])
 
 # 2
-iam_group.add_command(client_commands.clients_group, aliases=["c"])  # noqa
-iam_group.add_command(idp_commands.idps_group, aliases=["i"])  # noqa
+iam_group.add_command(client_commands.clients_group, aliases=["c"])
+iam_group.add_command(idp_commands.idps_group, aliases=["i"])
 
 # 3
-iam_group.add_command(permission_commands.permissions_group, aliases=["p"])  # noqa
-iam_group.add_command(role_commands.roles_group, aliases=["r"])  # noqa
+iam_group.add_command(permission_commands.permissions_group, aliases=["p"])
+iam_group.add_command(role_commands.roles_group, aliases=["r"])
 iam_group.add_command(
     permission_binding_commands.permission_bindings_group, aliases=["pb"]
-)  # noqa
+)
 
 # 4
-iam_group.add_command(user_commands.users_group, aliases=["u"])  # noqa
-iam_group.add_command(role_binding_commands.role_bindings_group, aliases=["rb"])  # noqa
-iam_group.add_command(token_commands.tokens_group, aliases=["t"])  # noqa
+iam_group.add_command(user_commands.users_group, aliases=["u"])
+iam_group.add_command(role_binding_commands.role_bindings_group, aliases=["rb"])
+iam_group.add_command(token_commands.tokens_group, aliases=["t"])
 
 iam_group.add_command(introspect, aliases=["intro"])

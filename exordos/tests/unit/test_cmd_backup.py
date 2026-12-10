@@ -13,13 +13,12 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from unittest.mock import MagicMock
-from unittest.mock import patch
+from unittest import mock
 
 import pytest
 import rich_click as click
 
-from exordos.cmd.backup.commands import backup_cmd
+from exordos.cmd.backup import commands
 
 
 class TestCmdBackup:
@@ -29,21 +28,21 @@ class TestCmdBackup:
         # Arrange
         domains = ["vm1", "vm2"]
 
-        backuper_mock = MagicMock()
+        backuper_mock = mock.MagicMock()
         # Local backuper constructor should return our mock instance
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper",
                 return_value=backuper_mock,
             ) as local_backuper_ctor,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=domains,
             ) as domains_for_backup,
-            patch("exordos.utils.load_driver") as load_driver,
+            mock.patch("exordos.utils.load_driver") as load_driver,
         ):
             # Act
-            backup_cmd.callback(
+            commands.backup_cmd.callback(
                 config=None,
                 name=("vm1", "vm2"),
                 exclude_name=None,
@@ -78,23 +77,23 @@ class TestCmdBackup:
     ) -> None:
         # Arrange
         domains = ["vmX"]
-        backuper_mock = MagicMock()
+        backuper_mock = mock.MagicMock()
 
         with (
-            patch(
+            mock.patch(
                 "exordos.utils.load_driver",
                 return_value=backuper_mock,
             ) as load_driver,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=domains,
             ) as domains_for_backup,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper"
             ) as local_backuper_ctor,
         ):
             # Act
-            backup_cmd.callback(
+            commands.backup_cmd.callback(
                 config="/path/to/config.yaml",
                 name=("vmX",),
                 exclude_name=None,
@@ -120,21 +119,21 @@ class TestCmdBackup:
     def test_oneshot_with_exclude_names_filters_domains(self) -> None:
         # Arrange
         filtered_domains = ["vm1"]
-        backuper_mock = MagicMock()
+        backuper_mock = mock.MagicMock()
 
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper",
                 return_value=backuper_mock,
             ) as local_backuper_ctor,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=filtered_domains,
             ) as domains_for_backup,
-            patch("exordos.utils.load_driver") as load_driver,
+            mock.patch("exordos.utils.load_driver") as load_driver,
         ):
             # Act
-            backup_cmd.callback(
+            commands.backup_cmd.callback(
                 config=None,
                 name=None,
                 exclude_name=("vm2", "stand-*"),
@@ -165,7 +164,7 @@ class TestCmdBackup:
             click.UsageError,
             match="Cannot specify both --name and --no/--exclude-name",
         ):
-            backup_cmd.callback(
+            commands.backup_cmd.callback(
                 config=None,
                 name=("vm1",),
                 exclude_name=("vm2",),
@@ -184,20 +183,20 @@ class TestCmdBackup:
         self,
     ) -> None:
         # Arrange: local backuper returned but backup should never be called
-        backuper_mock = MagicMock()
+        backuper_mock = mock.MagicMock()
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper",
                 return_value=backuper_mock,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_base.EncryptionCreds.validate_env",
                 side_effect=ValueError("invalid env"),
             ),
         ):
             # Act / Assert
             with pytest.raises(click.UsageError):
-                backup_cmd.callback(
+                commands.backup_cmd.callback(
                     config=None,
                     name=(),
                     exclude_name=None,
@@ -217,29 +216,29 @@ class TestCmdBackup:
     def test_encrypt_env_ok_passes_encryption_object_to_backup(self) -> None:
         # Arrange
         domains = ["vm1"]
-        backuper_mock = MagicMock()
-        encryption_obj = MagicMock()
+        backuper_mock = mock.MagicMock()
+        encryption_obj = mock.MagicMock()
 
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper",
                 return_value=backuper_mock,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=domains,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_base.EncryptionCreds.validate_env",
                 return_value=None,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_base.EncryptionCreds.from_env",
                 return_value=encryption_obj,
             ),
         ):
             # Act
-            backup_cmd.callback(
+            commands.backup_cmd.callback(
                 config=None,
                 name=("vm1",),
                 exclude_name=None,
@@ -271,33 +270,33 @@ class TestCmdBackup:
         start_struct = _time.strptime("10:00:00", "%H:%M:%S")
 
         domains = ["vmA"]
-        backuper_mock = MagicMock()
+        backuper_mock = mock.MagicMock()
 
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.backup_local.LocalQcowBackuper",
                 return_value=backuper_mock,
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.domains_for_backup",
                 return_value=domains,
             ) as domains_for_backup,
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.time.time",
                 side_effect=[now_ts, now_ts],
             ),
-            patch(
+            mock.patch(
                 "exordos.cmd.backup.commands.time.localtime",
                 return_value=now_struct,
             ),
-            patch("exordos.cmd.backup.commands.time.sleep") as sleep_mock,
+            mock.patch("exordos.cmd.backup.commands.time.sleep") as sleep_mock,
         ):
             # Make rotate raise to stop after first iteration
             backuper_mock.rotate.side_effect = SystemExit
 
             # Act
             with pytest.raises(SystemExit):
-                backup_cmd.callback(
+                commands.backup_cmd.callback(
                     config=None,
                     name=("vmA",),
                     exclude_name=None,

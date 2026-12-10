@@ -13,17 +13,17 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from contextlib import ExitStack
+import contextlib
 import json
-from types import SimpleNamespace
+import types
 from unittest import mock
 
 import click
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.clients import base_client
-from exordos.cmd.cli import exordos
+from exordos.cmd import cli
 
 UUID = "11111111-1111-1111-1111-111111111111"
 ENTITY = {
@@ -52,7 +52,7 @@ def _commands(names):
         for child in getattr(command, "commands", {}).values():
             yield from visit(child)
 
-    return list(visit(exordos))
+    return list(visit(cli.exordos))
 
 
 def _arguments(command):
@@ -114,7 +114,7 @@ def _arguments(command):
 )
 def test_add_cmd_json_returns_native_resource(command):
     module = command.callback.__module__
-    with ExitStack() as stack:
+    with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.object(base_client, "get_user_api_client"))
         stack.enter_context(
             mock.patch.object(base_client, "get_entity", return_value=ENTITY)
@@ -126,10 +126,10 @@ def test_add_cmd_json_returns_native_resource(command):
             stack.enter_context(mock.patch(f"{module}.get_ecosystem_client"))
         if module == "exordos.cmd.settings.commands":
             stack.enter_context(mock.patch(f"{module}.save_config"))
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             command,
             [*_arguments(command), "--output", "json"],
-            obj=SimpleNamespace(auth_data={}, cfg={}, cfg_path=None),
+            obj=types.SimpleNamespace(auth_data={}, cfg={}, cfg_path=None),
         )
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
@@ -153,10 +153,10 @@ def test_update_cmd_json_returns_native_resource(command):
         mock.patch.object(base_client, "update_entity", return_value=ENTITY),
         mock.patch.object(base_client, "add_entity", return_value=ENTITY),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             command,
             [*_arguments(command), "--output", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == ENTITY

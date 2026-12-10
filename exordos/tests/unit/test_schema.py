@@ -224,14 +224,14 @@ def test_mutate_manifest_interpolated_redirect_url(in_list, url) -> None:
         }
     }
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="does not match"):
         schema.validate_yaml(manifest, scheme)
     schema.mutate_manifest(manifest, scheme)
 
     assert action["url"] == ([expected] if in_list else expected)
     schema.validate_yaml(manifest, scheme)
     action["code"] = 400
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="400 is greater than the maximum of 399"):
         schema.validate_yaml(manifest, scheme)
 
 
@@ -251,7 +251,7 @@ def test_mutate_manifest_literal_invalid_url() -> None:
 
     schema.mutate_manifest(manifest, scheme)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="does not match"):
         schema.validate_yaml(manifest, scheme)
 
 
@@ -286,7 +286,9 @@ def test_mutate_manifest_invalid_interpolation(in_list, value, field):
     manifest = {
         "resources": {"$core.nodes": {"node": {"value": [value] if in_list else value}}}
     }
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="Invalid interpolat|is not of type 'integer'|does not match"
+    ):
         schema.mutate_manifest(manifest, scheme)
         schema.validate_yaml(manifest, scheme)
 
@@ -530,5 +532,5 @@ def test_mutate_manifest_integer_import_preserves_destination_constraints():
         },
     }
     schema.mutate_manifest(manifest, scheme)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="is not of type 'number'"):
         schema.validate_yaml(manifest, scheme)

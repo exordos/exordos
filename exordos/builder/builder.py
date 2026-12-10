@@ -33,9 +33,8 @@ import rich_click as click
 import yaml
 
 from exordos import constants as c
+from exordos import logger as exordos_logger
 from exordos.builder import base
-from exordos.logger import AbstractLogger
-from exordos.logger import DummyLogger
 from exordos.repo import fs as repo_fs
 from exordos.spec import schema
 
@@ -60,7 +59,7 @@ class SimpleBuilder:
         deps: list[base.AbstractDependency],
         elements: list[base.Element],
         image_builder: base.AbstractImageBuilder,
-        logger: tp.Optional[AbstractLogger] = None,
+        logger: tp.Optional[exordos_logger.AbstractLogger] = None,
         elements_output_dir: pathlib.Path = pathlib.Path(c.DEF_GEN_OUTPUT_DIR_NAME),
         version: str = "0.0.0",
         jobs: int = 1,
@@ -70,7 +69,7 @@ class SimpleBuilder:
         self._elements = elements
         self._image_builder = image_builder
         self._exordos_dir = exordos_dir
-        self._logger = logger or DummyLogger()
+        self._logger = logger or exordos_logger.DummyLogger()
         self._elements_output_dir = elements_output_dir
         self._version = version
         self._jobs = jobs
@@ -632,7 +631,7 @@ class SimpleBuilder:
         image_builder: base.AbstractImageBuilder,
         elements_output_dir: pathlib.Path,
         version: str = "0.0.0",
-        logger: AbstractLogger | None = None,
+        logger: exordos_logger.AbstractLogger | None = None,
         jobs: int = 1,
     ) -> "SimpleBuilder":
         """Create a builder from configuration."""

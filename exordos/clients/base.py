@@ -19,7 +19,7 @@ import base64
 import inspect
 import json
 import typing as tp
-from urllib.parse import urljoin
+from urllib import parse
 import uuid as sys_uuid
 
 import bazooka
@@ -29,9 +29,11 @@ from requests import models as req_models
 import rich_click as click
 
 from exordos import constants as c
+from exordos import token_cache
 from exordos import version
 from exordos.common import crypto
-from exordos.token_cache import TokenCache
+
+TokenCache = token_cache.TokenCache
 
 GRANT_TYPE_PASSWORD = "password"
 GRANT_TYPE_LOGIN_PASSWORD = "login+password"
@@ -426,7 +428,7 @@ class CollectionBaseClient:
             )
 
     def resource_url(self, collection: str, uuid: sys_uuid.UUID):
-        return urljoin(self._collection_url(collection), str(uuid))
+        return parse.urljoin(self._collection_url(collection), str(uuid))
 
     def get(self, collection: str, uuid: sys_uuid.UUID) -> dict[str, tp.Any]:
         url = self.resource_url(collection, uuid)
@@ -490,10 +492,10 @@ class CollectionBaseClient:
         **kwargs,
     ) -> dict[str, tp.Any] | None:
         url = self.resource_url(collection, uuid) + "/"
-        action_url = urljoin(urljoin(url, self.ACTIONS_KEY) + "/", name)
+        action_url = parse.urljoin(parse.urljoin(url, self.ACTIONS_KEY) + "/", name)
 
         if invoke:
-            action_url = urljoin(action_url + "/", self.INVOKE_KEY)
+            action_url = parse.urljoin(action_url + "/", self.INVOKE_KEY)
             resp = self._request("POST", action_url, json=kwargs)
         else:
             resp = self._request("GET", action_url, params=kwargs)
@@ -620,10 +622,10 @@ class ResourceBaseModelClient:
         self, name: str, invoke: bool = False, **kwargs
     ) -> dict[str, tp.Any] | None:
         url = self.resource_url() + "/"
-        action_url = urljoin(urljoin(url, self.ACTIONS_KEY) + "/", name)
+        action_url = parse.urljoin(parse.urljoin(url, self.ACTIONS_KEY) + "/", name)
 
         if invoke:
-            action_url = urljoin(action_url + "/", self.INVOKE_KEY)
+            action_url = parse.urljoin(action_url + "/", self.INVOKE_KEY)
             resp = self._http_client.post(action_url, json=kwargs)
         else:
             resp = self._http_client.get(action_url, params=kwargs)

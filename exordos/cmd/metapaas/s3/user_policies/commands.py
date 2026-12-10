@@ -21,9 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "policy attachment"
 ENTITY_COLLECTION = c.S3_USER_POLICY_COLLECTION
@@ -36,7 +35,7 @@ FIELDS_MAP = {
 }
 
 
-user_policies_group = create_entity_group(
+user_policies_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -46,7 +45,7 @@ user_policies_group = create_entity_group(
 
 
 @click.command("add", help="Attach a policy to a user")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-p",
@@ -99,7 +98,7 @@ def add_cmd(
         ENTITY_COLLECTION.format(instance_uuid=instance_uuid, user_uuid=user_uuid),
         data,
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 user_policies_group.add_command(add_cmd, aliases=["a"])

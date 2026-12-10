@@ -15,16 +15,16 @@
 #    under the License.
 import datetime
 import threading
-from types import SimpleNamespace
+import types
 from unittest import mock
 
 from bazooka import exceptions as bazooka_exc
-from click.testing import CliRunner
+from click import testing
 import rich_click as click
 
 from exordos.cmd.em.elements import commands as elements_commands
 from exordos.cmd.realms import commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 
 def test_list_cmd_fetches_realm_sources_in_parallel() -> None:
@@ -50,9 +50,9 @@ def test_list_cmd_fetches_realm_sources_in_parallel() -> None:
             side_effect=lambda _: (barrier.wait(timeout=1), True)[1],
         ),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.list_cmd,
-            obj=SimpleNamespace(
+            obj=types.SimpleNamespace(
                 auth_data={},
                 cfg={"realms": {"remote": {"endpoint": "http://127.0.0.1"}}},
             ),
@@ -62,7 +62,7 @@ def test_list_cmd_fetches_realm_sources_in_parallel() -> None:
 
 
 def _invoke_claim(argv, add_entity_result=None, add_entity_error=None) -> tuple:
-    obj = ContextObject(
+    obj = cmd_context.ContextObject(
         auth_data={"endpoint": "http://10.20.0.2/api/core", "realm": "main"},
         cfg_path="",
         developer_key_path="",
@@ -79,7 +79,7 @@ def _invoke_claim(argv, add_entity_result=None, add_entity_error=None) -> tuple:
         mock.patch.object(commands.base_client, "add_entity", add_entity),
         mock.patch.object(commands, "show_data"),
     ):
-        result = CliRunner().invoke(commands.claim_cmd, argv, obj=obj)
+        result = testing.CliRunner().invoke(commands.claim_cmd, argv, obj=obj)
 
     return result, add_entity
 
@@ -121,7 +121,7 @@ def test_claim_cmd_sends_a_timezone_aware_deadline() -> None:
 
 
 def test_claim_cmd_reads_the_ssh_key_from_its_file() -> None:
-    runner = CliRunner()
+    runner = testing.CliRunner()
     with runner.isolated_filesystem():
         with open("id.pub", "w") as f:
             f.write("ssh-ed25519 AAAA test\n")
@@ -144,14 +144,14 @@ def _invoke_delete(
     delete_error=None,
     virsh_path="/usr/bin/virsh",
 ) -> tuple:
-    stand = SimpleNamespace(name="test-core")
+    stand = types.SimpleNamespace(name="test-core")
     infra = mock.Mock()
     if list_error is not None:
         infra.list_stands.side_effect = list_error
     else:
         infra.list_stands.return_value = [stand] if stands is None else stands
     infra.delete_stand.side_effect = delete_error
-    obj = ContextObject(
+    obj = cmd_context.ContextObject(
         auth_data={"endpoint": "http://10.20.0.2/api/core", "realm": "main"},
         cfg_path="",
         developer_key_path="",
@@ -174,7 +174,7 @@ def _invoke_delete(
         mock.patch.object(elements_commands, "clear", clear_cmd),
         mock.patch("time.sleep"),
     ):
-        result = CliRunner().invoke(commands.delete_cmd, ["test-core"], obj=obj)
+        result = testing.CliRunner().invoke(commands.delete_cmd, ["test-core"], obj=obj)
 
     return result, infra, stand
 
@@ -277,8 +277,8 @@ def test_list_cmd_without_ecosystem_auth() -> None:
             commands.libvirt_infra, "LibvirtInfraDriver", return_value=infra
         ),
     ):
-        result = CliRunner().invoke(
-            commands.list_cmd, obj=SimpleNamespace(auth_data={}, cfg={})
+        result = testing.CliRunner().invoke(
+            commands.list_cmd, obj=types.SimpleNamespace(auth_data={}, cfg={})
         )
 
     assert result.exit_code == 0, result.output

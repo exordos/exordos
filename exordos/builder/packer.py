@@ -26,9 +26,8 @@ import threading
 import typing as tp
 
 from exordos import constants as c
+from exordos import logger as exordos_logger
 from exordos.builder import base
-from exordos.logger import AbstractLogger
-from exordos.logger import DummyLogger
 
 file_provisioner_tmpl = """
   provisioner "file" {{
@@ -151,9 +150,9 @@ class PackerBuilder(base.DummyImageBuilder):
     Packer image builder that uses Packer tools to build images.
     """
 
-    def __init__(self, logger: AbstractLogger | None = None) -> None:
+    def __init__(self, logger: exordos_logger.AbstractLogger | None = None) -> None:
         super().__init__()
-        self._logger = logger or DummyLogger()
+        self._logger = logger or exordos_logger.DummyLogger()
         self._init_lock = threading.Lock()
         self._procs_lock = threading.Lock()
         self._procs: set[subprocess.Popen] = set()

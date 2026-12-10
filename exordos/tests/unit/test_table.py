@@ -14,9 +14,9 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from io import StringIO
+import io
 
-from rich.console import Console
+from rich import console as rich_console
 
 from exordos.common import table as table_utils
 
@@ -24,8 +24,8 @@ UUID = "04ae8c93-a744-43fd-be24-94a9a9d1f0e2"
 NAME = "dbaas-dp-6d7cc758-ea58-4ee5-b1c2-0123456789ab"
 
 
-def _console(width: int) -> Console:
-    return Console(file=StringIO(), width=width)
+def _console(width: int) -> rich_console.Console:
+    return rich_console.Console(file=io.StringIO(), width=width)
 
 
 def _render(table, width: int) -> str:
@@ -41,7 +41,7 @@ def _columns_text(output: str) -> list:
         for line in output.splitlines()
         if line.startswith("\u2502")
     ]
-    return ["".join(cell.strip() for cell in col) for col in zip(*rows)]
+    return ["".join(cell.strip() for cell in col) for col in zip(*rows, strict=False)]
 
 
 def test_fill_table_narrow_terminal_uuid_and_name_not_truncated():

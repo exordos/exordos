@@ -18,7 +18,7 @@ import os
 import typing as tp
 import uuid as sys_uuid
 
-from bazooka import Client
+import bazooka
 from bazooka import exceptions as bazooka_exc
 import certifi
 import rich_click as click
@@ -26,7 +26,9 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base as http_client
-from exordos.common.crypto import write_agent_private_key
+from exordos.common import crypto
+
+write_agent_private_key = crypto.write_agent_private_key
 
 os.environ["SSL_CERT_FILE"] = certifi.where()
 CONNECT_TIMEOUT = 5
@@ -37,7 +39,7 @@ def get_user_api_client(
     auth_data: dict,
     timeout: tp.Tuple[int, int] | None = None,
 ) -> http_client.CollectionBaseClient:
-    bazooka_client = Client(
+    bazooka_client = bazooka.Client(
         default_timeout=timeout or (CONNECT_TIMEOUT, READ_TIMEOUT),
     )
     if auth_data.get("no_auth"):

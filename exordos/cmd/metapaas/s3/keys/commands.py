@@ -21,9 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "access key"
 ENTITY_COLLECTION = c.S3_ACCESS_KEY_COLLECTION
@@ -38,7 +37,7 @@ FIELDS_MAP = {
 
 # The secret key is returned by the API on creation only, so there is nothing
 # to update afterwards: a key is added and deleted.
-keys_group = create_entity_group(
+keys_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -48,7 +47,7 @@ keys_group = create_entity_group(
 
 
 @click.command("add", help=f"Add a new {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -111,7 +110,7 @@ def add_cmd(
         data,
     )
     # The secret key is shown here for the last time, it is hidden afterwards.
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 keys_group.add_command(add_cmd, aliases=["a"])

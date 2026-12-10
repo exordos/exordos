@@ -22,9 +22,10 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
+
+show_resource = table.show_resource
 
 ENTITY = "vhost"
 ENTITY_COLLECTION = c.VHOST_COLLECTION
@@ -40,7 +41,7 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-vhosts_group = create_entity_group(
+vhosts_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_clear_command=True, parents=["lb"]
 )
 
@@ -54,7 +55,7 @@ def _cert(cert: tp.TextIO | None, key: tp.TextIO | None) -> dict | None:
 
 
 @click.command("add", help=f"Add a new {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the vhost")
 @click.option("-p", "--project-id", type=click.UUID, required=True, help="Project UUID")
@@ -123,7 +124,7 @@ vhosts_group.add_command(add_cmd, aliases=["a", "create"])
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument("uuid", type=str, required=True)
 @click.option("--lb-uuid", type=click.UUID, required=True, help="Load balancer UUID")

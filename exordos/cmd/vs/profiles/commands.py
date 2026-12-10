@@ -21,12 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import fill_table
-from exordos.common.table import print_table
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "profile"
 ENTITY_COLLECTION = c.PROFILE_COLLECTION
@@ -46,7 +42,7 @@ VARIABLE_FIELDS_MAP = {
 }
 
 
-profiles_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+profiles_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 @profiles_group.command(
@@ -72,7 +68,7 @@ def info_cmd(
 ) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     profile = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
-    show_data(profile, output, "Profile")
+    table.show_data(profile, output, "Profile")
 
     # Find variables with the profile setter bound to this profile
     variables = []
@@ -92,8 +88,8 @@ def info_cmd(
                 )
                 break
 
-    print_table(
-        fill_table(variables, VARIABLE_FIELDS_MAP),
+    table.print_table(
+        table.fill_table(variables, VARIABLE_FIELDS_MAP),
         output,
         "Variables in this profile",
     )
@@ -117,7 +113,7 @@ def activate_profile_cmd(
 
 
 @click.command("add", help="Add a new profile to the Exordos installation")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -174,7 +170,7 @@ def add_cmd(
         "profile_type": profile_type,
     }
     data = base_client.add_entity(client, ENTITY_COLLECTION, data)
-    show_resource(data, output=output)
+    table.show_resource(data, output=output)
 
 
 profiles_group.add_command(add_cmd, aliases=["a"])

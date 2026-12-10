@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from exordos import constants as c
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 
 ENTITY = "backend_pool"
 ENTITY_COLLECTION = c.BACKEND_POOL_COLLECTION
@@ -30,6 +30,6 @@ FIELDS_MAP = {
 }
 
 
-backend_pools_group = create_entity_group(
+backend_pools_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_clear_command=True, parents=["lb"]
 )

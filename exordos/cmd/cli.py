@@ -20,42 +20,42 @@ import typing as tp
 import uuid as sys_uuid
 
 from bazooka import exceptions as bazooka_exc
-from requests.exceptions import RequestException
+from requests import exceptions
 import rich_click as click
 
 from exordos import exceptions as exordos_exc
-from exordos.clients.base import PasswordPrompt
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.clients import base
+from exordos.cmd import aliases
+from exordos.cmd import compute
+from exordos.cmd import dbaas
+from exordos.cmd import dns
+from exordos.cmd import em
+from exordos.cmd import iam
+from exordos.cmd import metapaas
+from exordos.cmd import network
+from exordos.cmd import secret
+from exordos.cmd import ua
+from exordos.cmd import vs
 from exordos.cmd.auth import commands as auth_commands
 from exordos.cmd.backup import commands as backup_commands
 from exordos.cmd.builds import commands as builds_commands
-from exordos.cmd.compute import compute_group
 from exordos.cmd.compute.hypervisors import commands as hypervisors_commands
 from exordos.cmd.compute.nodes import commands as nodes_commands
 from exordos.cmd.configs import commands as configs_commands
-from exordos.cmd.dbaas import dbaas_group
 from exordos.cmd.deploy import commands as deploy_commands
-from exordos.cmd.dns import dns_group
-from exordos.cmd.em import em_group
 from exordos.cmd.em.elements import commands as elements_commands
-from exordos.cmd.iam import iam_group
 from exordos.cmd.initialization import commands as initialization_commands
-from exordos.cmd.metapaas import metapaas_group
-from exordos.cmd.network import network_group
 from exordos.cmd.quota import commands as quota_commands
-from exordos.cmd.realms.commands import realms_group
+from exordos.cmd.realms import commands
 from exordos.cmd.repo import commands as repo_commands
-from exordos.cmd.secret import secret_group
-from exordos.cmd.security.commands import rules_group
+from exordos.cmd.security import commands as security_commands
 from exordos.cmd.settings import commands as settings_commands
 from exordos.cmd.settings import config as settings_config
 from exordos.cmd.stand import commands as stand_commands
 from exordos.cmd.stand import utils_commands
-from exordos.cmd.ua import ua_group
 from exordos.cmd.version import commands as version_commands
-from exordos.cmd.vs import vs_group
 from exordos.cmd.vs.vars import commands as vars_commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 import exordos.constants as c
 
 COMMANDS_WITHOUT_CONFIG = {
@@ -85,7 +85,7 @@ def _get_otp_prompt(otp_code: str | None) -> str:
 
 
 @click.group(
-    cls=ClickAliasedGroup,
+    cls=aliases.ClickAliasedGroup,
     invoke_without_command=True,
     help=(
         "Provides all the necessary tools for work with Exordos Platform\n\n"
@@ -295,7 +295,7 @@ def exordos(
         and not final_access_token
         and not final_refresh_token
     )
-    password_prompt = PasswordPrompt() if needs_password_prompt else None
+    password_prompt = base.PasswordPrompt() if needs_password_prompt else None
 
     # Get realm name for token caching
 
@@ -314,41 +314,41 @@ def exordos(
         otp_prompt=lambda: _get_otp_prompt(otp_code),
         realm=realm or current_realm,
     )
-    ctx.obj = ContextObject(
+    ctx.obj = cmd_context.ContextObject(
         auth_data, config, final_developer_key_path, cfg, need_update
     )
 
 
 @exordos.command(help="tool for creating docs files for cli commands", hidden=True)
 def dumphelp() -> None:
-    from exordos.common.md_click import dump_helper
+    from exordos.common import md_click
 
-    dump_helper(exordos)
+    md_click.dump_helper(exordos)
     return None
 
 
 exordos.add_command(auth_commands.auth_group)
 
-exordos.add_command(iam_group)
-exordos.add_command(secret_group, aliases=["s"])
-exordos.add_command(realms_group)
+exordos.add_command(iam.iam_group)
+exordos.add_command(secret.secret_group, aliases=["s"])
+exordos.add_command(commands.realms_group)
 
-exordos.add_command(vs_group)
+exordos.add_command(vs.vs_group)
 exordos.add_command(vars_commands.vv_group)
 
 exordos.add_command(quota_commands.limits_group, aliases=["q"])
 
-exordos.add_command(dns_group)
-exordos.add_command(dbaas_group)
-exordos.add_command(metapaas_group)
-exordos.add_command(network_group)
+exordos.add_command(dns.dns_group)
+exordos.add_command(dbaas.dbaas_group)
+exordos.add_command(metapaas.metapaas_group)
+exordos.add_command(network.network_group)
 
-exordos.add_command(rules_group)
+exordos.add_command(security_commands.rules_group)
 
-exordos.add_command(compute_group, aliases=["c"])
+exordos.add_command(compute.compute_group, aliases=["c"])
 exordos.add_command(nodes_commands.cn_group)
 
-exordos.add_command(em_group, aliases=["e"])  # exordos em e l, exordos e e l
+exordos.add_command(em.em_group, aliases=["e"])  # exordos em e l, exordos e e l
 exordos.add_command(
     elements_commands.ee_group, aliases=["elements"]
 )  # exordos ee l, exordos elements l
@@ -371,7 +371,7 @@ exordos.add_command(stand_commands.bootstrap_cmd)
 exordos.add_command(backup_commands.backup_cmd)
 exordos.add_command(backup_commands.backup_decrypt_cmd)
 
-exordos.add_command(ua_group)
+exordos.add_command(ua.ua_group)
 
 exordos.add_command(utils_commands.openapi_spec)
 exordos.add_command(utils_commands.hello)
@@ -410,7 +410,7 @@ def main() -> None:
         sys.exit(e.exit_code)
     except bazooka_exc.BaseHTTPException as e:
         error_message = _explain(e.code, e.cause.response.text)
-    except RequestException as e:
+    except exceptions.RequestException as e:
         if e.response is not None:
             error_message = _explain(e.response.status_code, e.response.text)
         else:

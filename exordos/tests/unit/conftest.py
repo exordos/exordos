@@ -14,36 +14,36 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 import typing as tp
-from unittest.mock import MagicMock
+from unittest import mock
 
 import pytest
 import yaml
 
-from exordos.builder.base import AbstractDependency
-from exordos.builder.base import AbstractImageBuilder
-from exordos.builder.base import Element
-from exordos.builder.builder import SimpleBuilder
-from exordos.builder.dependency import LocalPathDependency
-from exordos.logger import DummyLogger
+from exordos import logger as exordos_logger
+from exordos.builder import base
+from exordos.builder import builder
+from exordos.builder import dependency
 
 
 @pytest.fixture
-def simple_builder(tmp_path) -> SimpleBuilder:
+def simple_builder(tmp_path) -> builder.SimpleBuilder:
     work_dir = tmp_path / "work_dir"
     work_dir.mkdir()
-    deps = [MagicMock(spec=AbstractDependency) for _ in range(2)]
-    elements = [MagicMock(spec=Element) for _ in range(2)]
-    image_builder = MagicMock(spec=AbstractImageBuilder)
-    logger = DummyLogger()
+    deps = [mock.MagicMock(spec=base.AbstractDependency) for _ in range(2)]
+    elements = [mock.MagicMock(spec=base.Element) for _ in range(2)]
+    image_builder = mock.MagicMock(spec=base.AbstractImageBuilder)
+    logger = exordos_logger.DummyLogger()
     output_dir = tmp_path / "output"
     output_dir.mkdir()
-    return SimpleBuilder(work_dir, deps, elements, image_builder, logger, output_dir)
+    return builder.SimpleBuilder(
+        work_dir, deps, elements, image_builder, logger, output_dir
+    )
 
 
 @pytest.fixture
 def dep_local_path_factory():
-    def factory(path: str, img_path: str) -> LocalPathDependency:
-        return LocalPathDependency(path, img_path)
+    def factory(path: str, img_path: str) -> dependency.LocalPathDependency:
+        return dependency.LocalPathDependency(path, img_path)
 
     return factory
 
