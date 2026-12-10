@@ -15,6 +15,13 @@ Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to
 
 ## Options
 
+* `dev`:
+    * Type: boolean
+    * Default: `false`
+    * Usage: `--dev`
+
+  Install the latest development/prerelease version
+
 * `version`:
     * Type: text
     * Default: `sentinel.unset`
@@ -67,6 +74,7 @@ Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to
  Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to prevent shell expansion: exordos ee install 'ecosystem_ui_*'. Each matching name is installed once, using the usual version selection. An unmatched pattern is an error.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ --dev                    Install the latest development/prerelease version                                                                                                                                                                                                                               │
 │ --version     -v  TEXT   Version to use for all elements specified by name                                                                                                                                                                                                                               │
 │ --project-id  -p  UUID   Project UUID, required only if the upload repository doesn't exist yet                                                                                                                                                                                                          │
 │ --timeout         FLOAT  Seconds to wait for repository upload and element sync to complete [default: 600.0]                                                                                                                                                                                             │
