@@ -15,14 +15,14 @@
 #    under the License.
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent import futures
 import dataclasses
 import datetime
 import ipaddress
 import os
 import shutil
 import subprocess
-from urllib.parse import urljoin
+from urllib import parse
 import uuid as sys_uuid
 
 from bazooka import exceptions as bazooka_exc
@@ -30,19 +30,18 @@ import requests
 import rich_click as click
 
 from exordos import constants as c
+from exordos import logger as exordos_logger
 from exordos import utils as exordos_utils
 from exordos.clients import base_client
-from exordos.cmd.aliases import ClickAliasedGroup
-from exordos.cmd.base import output_option
+from exordos.cmd import aliases
+from exordos.cmd import base
 from exordos.cmd.settings import config as settings_config
-from exordos.common.table import get_table
-from exordos.common.table import print_table
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.common import table as common_table
 from exordos.infra.driver import libvirt as libvirt_infra
 from exordos.infra.libvirt import libvirt
-from exordos.logger import ClickLogger
 from exordos.stand import models as stand_models
+
+show_data = common_table.show_data
 
 ENTITY_COLLECTION = "/v1/realms/"
 POOL_COLLECTION = "/v1/realms/pool/"
@@ -74,7 +73,7 @@ def get_ecosystem_client(ctx: click.Context):
     ecosystem_endpoint = auth_data.get("ecosystem_endpoint")
     if not ecosystem_endpoint:
         base_url = exordos_utils.get_base_url(auth_data.get("endpoint", ""))
-        ecosystem_endpoint = urljoin(base_url, ECOSYSTEM_URL_PART)
+        ecosystem_endpoint = parse.urljoin(base_url, ECOSYSTEM_URL_PART)
     client._base_url = ecosystem_endpoint
 
     return client
@@ -126,7 +125,7 @@ def get_stand_auth_data(
     return None
 
 
-@click.group("realms", cls=ClickAliasedGroup, help="Manage realms")
+@click.group("realms", cls=aliases.ClickAliasedGroup, help="Manage realms")
 def realms_group():
     pass
 
@@ -145,7 +144,7 @@ def realms_group():
     help="Default username",
 )
 def ssh_cmd(realm: str | None, username: str) -> None:
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
     infra = libvirt_infra.LibvirtInfraDriver()
     stands = infra.list_stands()
 
@@ -246,7 +245,7 @@ def list_cmd(ctx: click.Context, output: str) -> None:
             realms[ip] = Realm(config_realm_name, ip, "remote", status)
         return realms
 
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with futures.ThreadPoolExecutor(max_workers=3) as executor:
         ecosystem_future = executor.submit(get_ecosystem_realms)
         local_future = executor.submit(get_local_realms)
         config_future = executor.submit(get_config_realms)
@@ -260,15 +259,15 @@ def list_cmd(ctx: click.Context, output: str) -> None:
         else:
             realms[ip] = config_realm
 
-    table = get_table(*["Name", "Address", "Provider", "Status"])
+    table = common_table.get_table(*["Name", "Address", "Provider", "Status"])
     for realm in realms.values():
         table.add_row(realm.name, realm.ip, realm.provider, realm.status)
 
-    print_table(table, output)
+    common_table.print_table(table, output)
 
 
 @click.command("add", help=f"Add a new ecosystem {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -364,7 +363,7 @@ def add_cmd(
             ssh_public_key = f.read()
         data["ssh_public_key"] = ssh_public_key
     data = base_client.add_entity(ecosystem_client, ENTITY_COLLECTION, data)
-    show_resource(data, output=output)
+    common_table.show_resource(data, output=output)
 
 
 @click.command("claim", help=f"Claim a warm {ENTITY} from the pool")
@@ -495,9 +494,9 @@ def delete_cmd(ctx: click.Context, name_uuid: str) -> None:
         try:
             import time
 
-            from rich.progress import track
+            from rich import progress
 
-            from exordos.cmd.em.elements.commands import clear
+            from exordos.cmd.em.elements import commands
 
             # Clear the realm being deleted, not the current one
             auth_data = get_stand_auth_data(ctx, stand)
@@ -511,12 +510,14 @@ def delete_cmd(ctx: click.Context, name_uuid: str) -> None:
 
             click.echo(f"Clearing local realm {stand.name}...")
             was_cleared = ctx.invoke(
-                clear,
+                commands.clear,
                 y=True,
             )
 
             if was_cleared:
-                for _ in track(range(5), description="Waiting clearing resources..."):
+                for _ in progress.track(
+                    range(5), description="Waiting clearing resources..."
+                ):
                     time.sleep(1)
         except Exception as err:
             warn(
@@ -595,7 +596,7 @@ def show_cmd(ctx: click.Context, name_uuid: str, output: str) -> None:
     ecosystem_client = get_ecosystem_client(ctx)
     try:
         data = base_client.get_entity(ecosystem_client, ENTITY_COLLECTION, name_uuid)
-        show_resource(data, output)
+        common_table.show_resource(data, output)
     except Exception:
         raise click.ClickException(f"{ENTITY} {name_uuid} not found")
 

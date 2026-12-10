@@ -307,16 +307,15 @@ class TestCoreIamAuthenticatorTokenCache(unittest.TestCase):
 
     def test_caches_tokens_after_authentication(self):
         """Test that tokens are cached after successful authentication."""
-        from unittest.mock import MagicMock
-        from unittest.mock import patch
+        from unittest import mock
 
-        from exordos.token_cache import TokenCache
+        from exordos import token_cache
 
         realm = "test-realm"
 
         # Mock HTTP client
-        mock_client = MagicMock()
-        mock_response = MagicMock()
+        mock_client = mock.MagicMock()
+        mock_response = mock.MagicMock()
         mock_response.json.return_value = {
             "access_token": "cached_access_token",
             "refresh_token": "cached_refresh_token",
@@ -324,9 +323,9 @@ class TestCoreIamAuthenticatorTokenCache(unittest.TestCase):
         mock_client.post.return_value = mock_response
 
         # Mock TokenCache to verify save_tokens is called
-        mock_cache = MagicMock(spec=TokenCache)
+        mock_cache = mock.MagicMock(spec=token_cache.TokenCache)
 
-        with patch("exordos.clients.base.TokenCache", return_value=mock_cache):
+        with mock.patch("exordos.clients.base.TokenCache", return_value=mock_cache):
             # Create authenticator with realm
             auth = base.CoreIamAuthenticator(
                 base_url="https://example.com/api/core",
@@ -350,18 +349,17 @@ class TestCoreIamAuthenticatorTokenCache(unittest.TestCase):
 
     def test_loads_cached_tokens_on_init(self):
         """Test that cached tokens are loaded on initialization."""
-        from unittest.mock import MagicMock
-        from unittest.mock import patch
+        from unittest import mock
 
-        from exordos.token_cache import TokenCache
+        from exordos import token_cache
 
         realm = "test-realm"
         cached_access = "pre_cached_access"
         cached_refresh = "pre_cached_refresh"
 
         # Mock HTTP client
-        mock_client = MagicMock()
-        mock_response = MagicMock()
+        mock_client = mock.MagicMock()
+        mock_response = mock.MagicMock()
         mock_response.json.return_value = {
             "access_token": "new_access_token",
             "refresh_token": "new_refresh_token",
@@ -369,13 +367,13 @@ class TestCoreIamAuthenticatorTokenCache(unittest.TestCase):
         mock_client.post.return_value = mock_response
 
         # Mock TokenCache to return cached tokens
-        mock_cache = MagicMock(spec=TokenCache)
+        mock_cache = mock.MagicMock(spec=token_cache.TokenCache)
         mock_cache.load_tokens.return_value = {
             "access_token": cached_access,
             "refresh_token": cached_refresh,
         }
 
-        with patch("exordos.clients.base.TokenCache", return_value=mock_cache):
+        with mock.patch("exordos.clients.base.TokenCache", return_value=mock_cache):
             # Create authenticator with realm but no explicit tokens
             # It should load from cache
             auth = base.CoreIamAuthenticator(
@@ -395,21 +393,20 @@ class TestCoreIamAuthenticatorTokenCache(unittest.TestCase):
 
     def test_caches_tokens_using_login_when_username_is_missing(self):
         """Test that login is used as the cache identity when username is absent."""
-        from unittest.mock import MagicMock
-        from unittest.mock import patch
+        from unittest import mock
 
-        from exordos.token_cache import TokenCache
+        from exordos import token_cache
 
-        mock_client = MagicMock()
-        mock_response = MagicMock()
+        mock_client = mock.MagicMock()
+        mock_response = mock.MagicMock()
         mock_response.json.return_value = {
             "access_token": "cached_access_token",
             "refresh_token": "cached_refresh_token",
         }
         mock_client.post.return_value = mock_response
-        mock_cache = MagicMock(spec=TokenCache)
+        mock_cache = mock.MagicMock(spec=token_cache.TokenCache)
 
-        with patch("exordos.clients.base.TokenCache", return_value=mock_cache):
+        with mock.patch("exordos.clients.base.TokenCache", return_value=mock_cache):
             auth = base.CoreIamAuthenticator(
                 base_url="https://example.com/api/core",
                 login="test-login",
@@ -435,9 +432,9 @@ class TestGetOtpPrompt:
 
     def test_returns_otp_code_when_provided(self):
         """Test that _get_otp_prompt returns otp_code when provided."""
-        from exordos.cmd.cli import _get_otp_prompt
+        from exordos.cmd import cli
 
-        result = _get_otp_prompt("123456")
+        result = cli._get_otp_prompt("123456")
         assert result == "123456"
 
     def test_prompts_when_otp_code_none(self, monkeypatch):

@@ -21,9 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "project"
 ENTITY_COLLECTION = c.PROJECT_COLLECTION
@@ -34,11 +33,11 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-projects_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+projects_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 @projects_group.command("add", help=f"Add a new {ENTITY} to the Exordos installation")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -88,7 +87,7 @@ def add_cmd(
     }
 
     entity = base_client.add_entity(client, c.PROJECT_COLLECTION, data)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @projects_group.command(

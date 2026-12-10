@@ -60,7 +60,7 @@ class RepoMetaV1(tp.NamedTuple):
 
 
 class AbstractRepoDriver(abc.ABC):
-    @property
+    @property  # noqa: B027
     def name(self) -> str:
         """Return the name of the repo."""
         ...

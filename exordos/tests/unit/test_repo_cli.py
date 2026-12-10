@@ -15,12 +15,11 @@
 #    under the License.
 import json
 import pathlib
-from unittest.mock import MagicMock
-from unittest.mock import patch
+from unittest import mock
 import uuid as sys_uuid
 
 import click
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos import constants as c
@@ -29,22 +28,22 @@ from exordos.builder import base as builder_base
 from exordos.cmd.em.elements import commands as em_elements
 from exordos.cmd.repo import commands as repo_commands
 from exordos.cmd.repo.elements import commands as repo_elements
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 from exordos.repo import utils as repo_utils
 
 
 class TestRepoElementsDelete:
     @pytest.mark.parametrize("command", ["delete", "d"])
     def test_delete_multiple_elements(self, command):
-        client = MagicMock()
+        client = mock.MagicMock()
         uuids = [str(sys_uuid.uuid4()), str(sys_uuid.uuid4())]
-        with patch(
+        with mock.patch(
             "exordos.cmd.base.base_client.get_user_api_client", return_value=client
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_elements.elements_group,
                 [command, *uuids, "--yes"],
-                obj=MagicMock(),
+                obj=mock.MagicMock(),
             )
         assert result.exit_code == 0, result.output
         assert client.delete.call_count == 2
@@ -54,18 +53,18 @@ class TestRepoElementsDelete:
             )
 
     def test_delete_declined_confirmation(self):
-        client = MagicMock()
+        client = mock.MagicMock()
         with (
-            patch(
+            mock.patch(
                 "exordos.cmd.base.base_client.get_user_api_client", return_value=client
             ),
-            patch("questionary.confirm") as confirm,
+            mock.patch("questionary.confirm") as confirm,
         ):
             confirm.return_value.ask.return_value = False
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_elements.elements_group,
                 ["delete", str(sys_uuid.uuid4())],
-                obj=MagicMock(),
+                obj=mock.MagicMock(),
             )
         assert result.exit_code == 0, result.output
         confirm.assert_called_once()
@@ -258,7 +257,7 @@ class TestSelectElementByName:
     """Tests for exordos.cmd.em.elements.commands._select_element_by_name."""
 
     def _client(self, elements, repositories=None):
-        client = MagicMock()
+        client = mock.MagicMock()
 
         def fake_filter(collection, **filters):
             if collection.endswith("/repositories/"):
@@ -297,9 +296,9 @@ class TestSelectElementByName:
             em_elements._select_element_by_name(client, "foo", None)
 
     def _patch_select(self, chosen):
-        select_mock = MagicMock()
+        select_mock = mock.MagicMock()
         select_mock.return_value.ask.return_value = chosen
-        return patch("questionary.select", select_mock), select_mock
+        return mock.patch("questionary.select", select_mock), select_mock
 
     def test_asks_user_when_several_versions_available(self) -> None:
         u_low = "11111111-1111-1111-1111-111111111111"
@@ -600,7 +599,7 @@ class TestSelectCurrentElementByName:
     """Tests for exordos.cmd.em.elements.commands._select_current_element_by_name."""
 
     def _client(self, elements):
-        client = MagicMock()
+        client = mock.MagicMock()
         client.filter.return_value = elements
         return client
 
@@ -725,8 +724,8 @@ class TestSelectCurrentElementByName:
 class TestPushCmd:
     """Tests for exordos.cmd.repo.commands.push_cmd."""
 
-    def _obj(self) -> ContextObject:
-        return ContextObject(
+    def _obj(self) -> cmd_context.ContextObject:
+        return cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,
@@ -734,22 +733,24 @@ class TestPushCmd:
             need_update=None,
         )
 
-    def _invoke(self, args: list[str]) -> MagicMock:
+    def _invoke(self, args: list[str]) -> mock.MagicMock:
         with (
-            patch.object(
+            mock.patch.object(
                 repo_commands.repo_utils,
                 "load_repo_driver",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(repo_commands.repo_utils, "do_push") as do_push_mock,
+            mock.patch.object(repo_commands.repo_utils, "do_push") as do_push_mock,
         ):
-            result = CliRunner().invoke(repo_commands.push_cmd, args, obj=self._obj())
+            result = testing.CliRunner().invoke(
+                repo_commands.push_cmd, args, obj=self._obj()
+            )
         assert result.exit_code == 0, result.output
         return do_push_mock
 
     @pytest.mark.parametrize("option", ["-u", "--user", "-p", "--password"])
     def test_push_cmd_rejects_local_credentials(self, option) -> None:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             repo_commands.push_cmd,
             ["--driver", "realm", option, "secret"],
             obj=self._obj(),
@@ -766,7 +767,7 @@ class TestPushCmd:
         assert do_push_mock.call_args.args[-1] == 4
 
     def test_push_cmd_rejects_zero_jobs(self) -> None:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             repo_commands.push_cmd, ["-j", "0"], obj=self._obj()
         )
         assert result.exit_code != 0
@@ -787,14 +788,16 @@ class TestPushCmd:
         element_dir = tmp_path / "output"
         element_dir.mkdir()
         with (
-            patch.object(
+            mock.patch.object(
                 repo_commands.repo_utils,
                 "load_repo_driver",
-                return_value=MagicMock(),
+                return_value=mock.MagicMock(),
             ),
-            patch.object(repo_commands.repo_utils, "do_push", side_effect=RuntimeError),
+            mock.patch.object(
+                repo_commands.repo_utils, "do_push", side_effect=RuntimeError
+            ),
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.push_cmd,
                 ["-e", str(element_dir), "--delete-output"],
                 obj=self._obj(),
@@ -806,8 +809,8 @@ class TestPushCmd:
 class TestUpdateCmd:
     """Tests for exordos.cmd.em.elements.commands.update_cmd."""
 
-    def _obj(self) -> ContextObject:
-        return ContextObject(
+    def _obj(self) -> cmd_context.ContextObject:
+        return cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,
@@ -817,16 +820,20 @@ class TestUpdateCmd:
 
     def _invoke(self, args: list[str], current: dict, target: dict):
         with (
-            patch.object(em_elements.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(em_elements.base_client, "get_user_api_client"),
+            mock.patch.object(
                 em_elements,
                 "_select_current_element_by_name",
                 return_value=current,
             ),
-            patch.object(em_elements, "_select_element_by_name", return_value=target),
-            patch.object(em_elements.base_client, "action_entity") as action_mock,
+            mock.patch.object(
+                em_elements, "_select_element_by_name", return_value=target
+            ),
+            mock.patch.object(em_elements.base_client, "action_entity") as action_mock,
         ):
-            result = CliRunner().invoke(em_elements.update_cmd, args, obj=self._obj())
+            result = testing.CliRunner().invoke(
+                em_elements.update_cmd, args, obj=self._obj()
+            )
         assert result.exit_code == 0, result.output
         return result, action_mock
 
@@ -842,18 +849,18 @@ class TestUpdateCmd:
         current = {"name": "foo", "version": "0.0.33", "uuid": "u_cur"}
         target = {"name": "foo", "version": "0.0.34", "uuid": "u_new"}
         with (
-            patch.object(em_elements.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(em_elements.base_client, "get_user_api_client"),
+            mock.patch.object(
                 em_elements,
                 "_select_current_element_by_name",
                 return_value=current,
             ),
-            patch.object(
+            mock.patch.object(
                 em_elements, "_select_element_by_name", return_value=target
             ) as select_mock,
-            patch.object(em_elements.base_client, "action_entity"),
+            mock.patch.object(em_elements.base_client, "action_entity"),
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 em_elements.update_cmd, ["-y", "foo"], obj=self._obj()
             )
         assert result.exit_code == 0, result.output
@@ -888,7 +895,7 @@ class TestDoPush:
     def test_do_push_prints_pushed_element_without_tty(
         self, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        driver = MagicMock()
+        driver = mock.MagicMock()
         driver.name = "exordos_repo"
 
         repo_utils.do_push(driver, self._element_dir(tmp_path), False, False)
@@ -899,10 +906,10 @@ class TestDoPush:
     def test_do_push_uses_spinner_on_tty(
         self, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        driver = MagicMock()
+        driver = mock.MagicMock()
         driver.name = "exordos_repo"
 
-        with patch.object(repo_utils.sys.stdout, "isatty", return_value=True):
+        with mock.patch.object(repo_utils.sys.stdout, "isatty", return_value=True):
             repo_utils.do_push(driver, self._element_dir(tmp_path), False, False)
 
         # The spinner owns the output, nothing is echoed as a plain line.
@@ -913,8 +920,8 @@ class TestDoPush:
 class TestRepositoryRefreshCmd:
     """Tests for exordos.cmd.repo.commands.repository_refresh_cmd."""
 
-    def _obj(self) -> ContextObject:
-        return ContextObject(
+    def _obj(self) -> cmd_context.ContextObject:
+        return cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,
@@ -928,15 +935,17 @@ class TestRepositoryRefreshCmd:
             {"uuid": "u2", "name": "repo2"},
         ]
         with (
-            patch.object(repo_commands.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(repo_commands.base_client, "get_user_api_client"),
+            mock.patch.object(
                 repo_commands.base_client,
                 "list_entities",
                 return_value=repositories,
             ) as list_mock,
-            patch.object(repo_commands.base_client, "action_entity") as action_mock,
+            mock.patch.object(
+                repo_commands.base_client, "action_entity"
+            ) as action_mock,
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_refresh_cmd, [], obj=self._obj()
             )
         assert result.exit_code == 0, result.output
@@ -947,14 +956,16 @@ class TestRepositoryRefreshCmd:
 
     def test_repository_refresh_cmd_with_name_refreshes_one(self) -> None:
         with (
-            patch.object(repo_commands.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(repo_commands.base_client, "get_user_api_client"),
+            mock.patch.object(
                 repo_commands.base_client, "_get_entity_uuid", return_value="u1"
             ),
-            patch.object(repo_commands.base_client, "list_entities") as list_mock,
-            patch.object(repo_commands.base_client, "action_entity") as action_mock,
+            mock.patch.object(repo_commands.base_client, "list_entities") as list_mock,
+            mock.patch.object(
+                repo_commands.base_client, "action_entity"
+            ) as action_mock,
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_refresh_cmd, ["repo1"], obj=self._obj()
             )
         assert result.exit_code == 0, result.output
@@ -968,19 +979,19 @@ class TestRepositoryRefreshCmd:
             {"uuid": "u2", "name": "repo2"},
         ]
         with (
-            patch.object(repo_commands.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(repo_commands.base_client, "get_user_api_client"),
+            mock.patch.object(
                 repo_commands.base_client,
                 "list_entities",
                 return_value=repositories,
             ),
-            patch.object(
+            mock.patch.object(
                 repo_commands.base_client,
                 "action_entity",
                 side_effect=[RuntimeError("boom"), None],
             ) as action_mock,
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_refresh_cmd, [], obj=self._obj()
             )
         assert result.exit_code == 1, result.output
@@ -998,8 +1009,8 @@ class TestRepositoryVersions:
             assert url == "https://repo.exordos.com/exordos-elements/inventory.json"
             return json.dumps({"elements": {"demo": dict.fromkeys(versions)}}).encode()
 
-        with patch("exordos.clients.repo._http_get", side_effect=get):
-            return CliRunner().invoke(
+        with mock.patch("exordos.clients.repo._http_get", side_effect=get):
+            return testing.CliRunner().invoke(
                 repo_commands.repository_group,
                 ["versions", "demo", "-o", "json", *args],
             )
@@ -1026,12 +1037,12 @@ class TestRepositoryVersions:
         assert json.loads(result.output)[0]["version"] == "2.0.0rc1"
 
     def test_versions_custom_repository_and_table_output(self):
-        with patch.object(repo_commands.repo_client, "Repository") as repository:
+        with mock.patch.object(repo_commands.repo_client, "Repository") as repository:
             repository.return_value.get_element_versions_by_inventory.return_value = [
                 "1.0.0"
             ]
             repository.return_value.get_latest_version.return_value = "1.0.0"
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_group,
                 ["versions", "demo", "--repo-url", "https://example.test/elements/"],
             )
@@ -1040,19 +1051,21 @@ class TestRepositoryVersions:
         assert "1.0.0" in result.output and "yes" in result.output
 
     def test_versions_repository_failure_reports_error(self):
-        with patch(
+        with mock.patch(
             "exordos.clients.repo._http_get",
             side_effect=RuntimeError("repo unavailable"),
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_group, ["versions", "demo"]
             )
         assert result.exit_code == 1
         assert "repo unavailable" in result.output
 
     def test_versions_missing_element_reports_error(self):
-        with patch("exordos.clients.repo._http_get", return_value=b'{"elements": {}}'):
-            result = CliRunner().invoke(
+        with mock.patch(
+            "exordos.clients.repo._http_get", return_value=b'{"elements": {}}'
+        ):
+            result = testing.CliRunner().invoke(
                 repo_commands.repository_group, ["versions", "missing"]
             )
         assert result.exit_code == 1

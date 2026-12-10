@@ -15,15 +15,20 @@
 #    under the License.
 from __future__ import annotations
 
-from urllib.parse import urljoin
+from urllib import parse
 
 import rich_click as click
 
 from exordos import utils
-from exordos.cmd.aliases import ClickAliasedGroup
-from exordos.cmd.metapaas.mail import mail_group
-from exordos.cmd.metapaas.s3 import s3_group
+from exordos.cmd import aliases
+from exordos.cmd.metapaas import mail
+from exordos.cmd.metapaas import s3
 from exordos.cmd.metapaas.types import commands as types_commands
+
+urljoin = parse.urljoin
+ClickAliasedGroup = aliases.ClickAliasedGroup
+mail_group = mail.mail_group
+s3_group = s3.s3_group
 
 METAPAAS_URL_PART = "/api/metapaas"
 

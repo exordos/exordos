@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from exordos import constants as c
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 
 ENTITY = "import"
 ENTITY_COLLECTION = c.IMPORTS_COLLECTION
@@ -29,6 +29,6 @@ FIELDS_MAP = {
     "Element": "element",
 }
 
-imports_group = create_entity_group(
+imports_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_delete_command=False
 )

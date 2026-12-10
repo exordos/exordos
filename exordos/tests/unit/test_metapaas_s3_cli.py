@@ -18,10 +18,10 @@ from __future__ import annotations
 import typing as tp
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 
 from exordos.cmd import metapaas
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 INSTANCE_UUID = "11111111-1111-1111-1111-111111111111"
 USER_UUID = "22222222-2222-2222-2222-222222222222"
@@ -39,10 +39,10 @@ def _run(*args: str, lookup: dict | None = None) -> tuple[tp.Any, mock.MagicMock
             "exordos.clients.base_client.add_entity", return_value={}
         ) as add_entity,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             metapaas.metapaas_group,
             ["s3", *args],
-            obj=ContextObject(
+            obj=cmd_context.ContextObject(
                 auth_data={"endpoint": "http://10.20.0.2/api/core"},
                 cfg_path=None,
                 developer_key_path=None,

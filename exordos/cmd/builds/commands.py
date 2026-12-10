@@ -22,13 +22,16 @@ import tempfile
 
 import rich_click as click
 
+from exordos import logger as exordos_logger
 from exordos import utils
 from exordos.builder import builder as simple_builder
-from exordos.builder.packer import PackerBuilder
-from exordos.common.version import get_project_version
+from exordos.builder import packer
+from exordos.common import version as common_version
 import exordos.constants as c
-from exordos.logger import ClickLogger
 from exordos.spec import schema
+
+PackerBuilder = packer.PackerBuilder
+get_project_version = common_version.get_project_version
 
 
 def _prepare_output_dir(output_dir: pathlib.Path, force: bool) -> bool:
@@ -182,7 +185,7 @@ def build_cmd(
 
     version = get_project_version(project_dir)
 
-    logger = ClickLogger()
+    logger = exordos_logger.ClickLogger()
     packer_image_builder = PackerBuilder(logger)
 
     # Path where exordos.yaml configuration file is located

@@ -20,7 +20,7 @@ import time
 import requests
 import rich_click as click
 
-from exordos.common.version import get_project_version
+from exordos.common import version as common_version
 import exordos.constants as c
 
 
@@ -117,5 +117,5 @@ def latest_cmd(ctx: click.Context) -> None:
 @click.command("get-version", help="Return the version of the project")
 @click.argument("element_dir", type=click.Path())
 def get_project_version_cmd(element_dir: str) -> None:
-    version = get_project_version(element_dir)
+    version = common_version.get_project_version(element_dir)
     click.secho(version, fg="green")

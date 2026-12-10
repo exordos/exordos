@@ -13,10 +13,10 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from types import SimpleNamespace
+import types
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.clients import base
@@ -42,12 +42,12 @@ def test_login_cmd_authenticates_and_prints_token(refresh_token):
     with mock.patch.object(
         commands.base_client,
         "get_user_api_client",
-        return_value=SimpleNamespace(_auth=auth),
+        return_value=types.SimpleNamespace(_auth=auth),
     ) as factory:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.auth_group,
             ["login"],
-            obj=SimpleNamespace(auth_data=auth_data),
+            obj=types.SimpleNamespace(auth_data=auth_data),
         )
 
     assert result.exit_code == 0, result.output
@@ -69,13 +69,13 @@ def test_login_cmd_prompts_on_stderr():
     with mock.patch.object(
         commands.base_client,
         "get_user_api_client",
-        return_value=SimpleNamespace(_auth=auth),
+        return_value=types.SimpleNamespace(_auth=auth),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.auth_group,
             ["login"],
             input="password\n123456\n",
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code == 0, result.output
@@ -90,12 +90,12 @@ def test_login_cmd_authentication_failure_prints_no_token():
     with mock.patch.object(
         commands.base_client,
         "get_user_api_client",
-        return_value=SimpleNamespace(_auth=auth),
+        return_value=types.SimpleNamespace(_auth=auth),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.auth_group,
             ["login"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
 
     assert result.exit_code != 0

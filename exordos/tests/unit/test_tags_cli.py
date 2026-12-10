@@ -11,15 +11,15 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from importlib import import_module
+import importlib
 import json
-from types import SimpleNamespace
+import types
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 
 UUID = "11111111-1111-1111-1111-111111111111"
 GROUPS = [
@@ -51,14 +51,14 @@ GROUPS = [
     ],
 )
 def test_tags_sends_only_tags(module_name, group_name, options, tags):
-    module = import_module(f"exordos.cmd.{module_name}.commands")
+    module = importlib.import_module(f"exordos.cmd.{module_name}.commands")
     group = getattr(module, group_name)
     with (
         mock.patch("exordos.cmd.base.base_client") as client,
         mock.patch("exordos.cmd.base.show_data") as show,
     ):
-        result = CliRunner().invoke(
-            group, ["tags", UUID, *options], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            group, ["tags", UUID, *options], obj=types.SimpleNamespace(auth_data={})
         )
     assert result.exit_code == 0, result.output
     client.update_entity.assert_called_once_with(
@@ -72,23 +72,23 @@ def test_tags_sends_only_tags(module_name, group_name, options, tags):
 
 @pytest.mark.parametrize("options", [[], ["--clear", "--tag", "prod"]])
 def test_tags_rejects_invalid_options_before_request(options):
-    group = create_entity_group("item", "/items/", {}, add_tags_command=True)
+    group = base.create_entity_group("item", "/items/", {}, add_tags_command=True)
     with mock.patch("exordos.cmd.base.base_client") as client:
-        result = CliRunner().invoke(group, ["tags", UUID, *options])
+        result = testing.CliRunner().invoke(group, ["tags", UUID, *options])
     assert result.exit_code == 2
     client.get_user_api_client.assert_not_called()
     client.update_entity.assert_not_called()
 
 
 def test_tags_is_not_available_by_default():
-    group = create_entity_group("item", "/items/", {})
-    result = CliRunner().invoke(group, ["tags", UUID, "--clear"])
+    group = base.create_entity_group("item", "/items/", {})
+    result = testing.CliRunner().invoke(group, ["tags", UUID, "--clear"])
     assert result.exit_code == 2
     assert "No such command" in result.output
 
 
 def test_tags_formats_parent_collection():
-    group = create_entity_group(
+    group = base.create_entity_group(
         "item",
         "/parents/{parent_uuid}/items/",
         {},
@@ -99,10 +99,10 @@ def test_tags_formats_parent_collection():
         mock.patch("exordos.cmd.base.base_client") as client,
         mock.patch("exordos.cmd.base.show_data"),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             group,
             ["tags", UUID, "--parent-uuid", UUID, "--clear"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     client.update_entity.assert_called_once_with(
@@ -142,7 +142,7 @@ UPDATE_GROUPS = [
     [([], None), (["--tag", "env:prod", "--tag", "team a"], ["env:prod", "team a"])],
 )
 def test_create_tags_payload(module_name, group_name, options, expected):
-    module = import_module(f"exordos.cmd.{module_name}.commands")
+    module = importlib.import_module(f"exordos.cmd.{module_name}.commands")
     with (
         mock.patch.object(module, "base_client") as client,
         mock.patch.object(module, "show_resource"),
@@ -153,10 +153,10 @@ def test_create_tags_payload(module_name, group_name, options, expected):
             "project_id": UUID,
         }
         client.add_entity.return_value = {"uuid": UUID, "status": "ACTIVE"}
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             getattr(module, group_name),
             ["add", *CREATE_ARGS[module_name], *options],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     payload = client.add_entity.call_args.args[2]
@@ -175,17 +175,17 @@ def test_create_tags_payload(module_name, group_name, options, expected):
     ],
 )
 def test_update_tags_payload(module_name, group_name, options, expected):
-    module = import_module(f"exordos.cmd.{module_name}.commands")
+    module = importlib.import_module(f"exordos.cmd.{module_name}.commands")
     args = ["-u", UUID] if module_name == "compute.sets" else [UUID]
     with (
         mock.patch.object(module, "base_client") as client,
         mock.patch.object(module, "show_resource"),
     ):
         client.get_entity.return_value = {"uuid": UUID}
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             getattr(module, group_name),
             ["update", *args, *options],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert client.update_entity.call_args.args[3]["tags"] == expected
@@ -193,13 +193,13 @@ def test_update_tags_payload(module_name, group_name, options, expected):
 
 @pytest.mark.parametrize("module_name,group_name", UPDATE_GROUPS)
 def test_update_rejects_conflicting_tag_options(module_name, group_name):
-    module = import_module(f"exordos.cmd.{module_name}.commands")
+    module = importlib.import_module(f"exordos.cmd.{module_name}.commands")
     args = ["-u", UUID] if module_name == "compute.sets" else [UUID]
     with mock.patch.object(module, "base_client") as client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             getattr(module, group_name),
             ["update", *args, "--tag", "prod", "--clear-tags"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2, result.output
     client.get_user_api_client.assert_not_called()
@@ -212,7 +212,7 @@ def test_create_configs_tags_apply_to_every_generated_config(monkeypatch):
     monkeypatch.setenv("TAGS_TEST_CFG_TEXT_sample", "content")
     monkeypatch.setenv("TAGS_TEST_CFG_PATH_sample", "/tmp/sample")
     with mock.patch.object(module, "base_client") as client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             module.configs_group,
             [
                 "add-from-env",
@@ -226,7 +226,7 @@ def test_create_configs_tags_apply_to_every_generated_config(monkeypatch):
                 "--tag",
                 "prod",
             ],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert client.add_entity.call_count == 2
@@ -237,17 +237,17 @@ def test_create_configs_tags_apply_to_every_generated_config(monkeypatch):
 
 @pytest.mark.parametrize("module_name,group_name", UPDATE_GROUPS)
 def test_update_without_tag_options_preserves_tags(module_name, group_name):
-    module = import_module(f"exordos.cmd.{module_name}.commands")
+    module = importlib.import_module(f"exordos.cmd.{module_name}.commands")
     args = ["-u", UUID] if module_name == "compute.sets" else [UUID]
     with (
         mock.patch.object(module, "base_client") as client,
         mock.patch.object(module, "show_resource"),
     ):
         client.get_entity.return_value = {"uuid": UUID}
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             getattr(module, group_name),
             ["update", *args, "--name", "renamed"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert "tags" not in client.update_entity.call_args.args[3]
@@ -268,10 +268,10 @@ def test_update_repo_element_tags_payload(target, options, expected):
         client = get_client.return_value
         client.filter.return_value = [{"uuid": UUID}]
         client.update.return_value = {"uuid": UUID, "tags": expected}
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             module.elements_group,
             ["update", target, *options, "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     client.update.assert_called_once_with(
@@ -285,10 +285,10 @@ def test_update_repo_element_rejects_invalid_tags_before_request(options):
     from exordos.cmd.repo.elements import commands as module
 
     with mock.patch.object(module.base_client, "get_user_api_client") as get_client:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             module.elements_group,
             ["update", UUID, *options],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2, result.output
     get_client.assert_not_called()
@@ -300,10 +300,10 @@ def test_update_repo_element_rejects_ambiguous_name():
     with mock.patch.object(module.base_client, "get_user_api_client") as get_client:
         client = get_client.return_value
         client.filter.return_value = [{"uuid": UUID}, {"uuid": "other"}]
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             module.elements_group,
             ["update", "demo", "--tag", "prod"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 1, result.output
     assert "Multiple entities" in result.output

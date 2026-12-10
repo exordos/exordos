@@ -21,7 +21,7 @@ import os
 import subprocess
 import typing as tp
 
-from exordos.exceptions import RunException
+from exordos import exceptions
 
 LOG = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ class ShellCommandResult:
 
     def raise_on_result(self) -> "ShellCommandResult":
         if self.exit_code:
-            raise RunException(
+            raise exceptions.RunException(
                 "Error has occurred during shell command execution: %s.", self.stderr
             )
         else:
@@ -116,4 +116,4 @@ def run_command(
         )
         return result
     except subprocess.CalledProcessError as e:
-        raise RunException(f"Command failed: {cmd}\nError: {e.stderr}")
+        raise exceptions.RunException(f"Command failed: {cmd}\nError: {e.stderr}")

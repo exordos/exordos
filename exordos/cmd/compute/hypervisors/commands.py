@@ -23,23 +23,25 @@ import os
 import secrets
 import socket
 import typing as tp
-from urllib.parse import urlparse
+from urllib import parse
 import uuid as sys_uuid
 
 import rich_click as click
 
 from exordos import constants as c
 from exordos import exceptions
+from exordos import logger
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.crypto import write_root_owned_file
-from exordos.common.run import run_command
-from exordos.common.run import runsh
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import crypto
+from exordos.common import run
+from exordos.common import table
 from exordos.infra.libvirt import libvirt
-from exordos.logger import ClickLogger
+
+run_command = run.run_command
+show_resource = table.show_resource
+write_root_owned_file = crypto.write_root_owned_file
 
 DEFAULT_LOCAL_CONNECTION_URI = "qemu:///system"
 
@@ -124,11 +126,11 @@ FIELDS_MAP = {
 }
 
 
-hypervisors_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+hypervisors_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 @click.command("add", help="Add a new hypervisor")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -224,7 +226,7 @@ def add_cmd(
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -492,7 +494,7 @@ def _endpoint_identity(url: str) -> tuple[str, int | None]:
     (the safer default) rather than silently treating an unresolvable
     host as a match.
     """
-    parsed = urlparse(url)
+    parsed = parse.urlparse(url)
     host = parsed.hostname or ""
     if host:
         try:
@@ -677,7 +679,7 @@ def _add_user_to_groups(user: str | None, add_sudo: bool = False) -> None:
 def _create_storage_pool(pool_name: str, add_sudo: bool = False) -> None:
     """Create libvirt storage pool if it doesn't exist."""
     # Check if pool exists
-    result = runsh("virsh pool-list --all", sudo=add_sudo).raise_on_result()
+    result = run.runsh("virsh pool-list --all", sudo=add_sudo).raise_on_result()
     if pool_name not in result.output:
         # Create storage pool
         cmd = [
@@ -754,7 +756,7 @@ def _download_rom_file(version: str, add_sudo: bool = False) -> str:
     rom_filename = "1af41041.rom"
     rom_path = f"/usr/share/qemu/{rom_filename}"
     if not os.path.exists(rom_path):
-        runsh(
+        run.runsh(
             f"wget -O {rom_path} --timeout=30 https://repo.exordos.com/seed_os/{version}/{rom_filename}",
             sudo=add_sudo,
         ).raise_on_result()
@@ -1152,7 +1154,7 @@ def init_cmd(
         if subprocess.call(["sudo", "-v"]) != 0:
             raise click.ClickException("Failed to obtain sudo privileges. Aborting.")
 
-    log = ClickLogger()
+    log = logger.ClickLogger()
 
     log.info("Installing required packages...")
 
@@ -1228,7 +1230,7 @@ def init_cmd(
 
         if connection_uri == DEFAULT_LOCAL_CONNECTION_URI:
             log.info("Setting up the local universal agent...")
-            core_host = urlparse(ctx.obj.auth_data["endpoint"]).hostname
+            core_host = parse.urlparse(ctx.obj.auth_data["endpoint"]).hostname
             orch_endpoint = f"http://{core_host}:{ORCH_API_PORT}"
             status_endpoint = f"http://{core_host}:{STATUS_API_PORT}"
             agent_target = resolve_agent_install_target(

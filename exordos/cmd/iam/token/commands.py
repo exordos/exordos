@@ -21,10 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "token"
 ENTITY_COLLECTION = c.TOKEN_COLLECTION
@@ -41,7 +39,7 @@ FIELDS_MAP = {
 }
 
 
-tokens_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+tokens_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 @click.command(
@@ -51,7 +49,7 @@ tokens_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
         "command and nowhere else: copy it now, a read never returns it"
     ),
 )
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -127,7 +125,7 @@ def add_cmd(
         data["scope"] = scope
 
     entity = base_client.add_entity(client, ENTITY_COLLECTION, data)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 tokens_group.add_command(add_cmd, aliases=["a"])
@@ -160,7 +158,7 @@ def regenerate_cmd(ctx: click.Context, uuid: sys_uuid.UUID, y: bool) -> None:
 
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     entity = base_client.action_entity(client, ENTITY_COLLECTION, "regenerate", uuid)
-    show_data(entity)
+    table.show_data(entity)
 
 
 tokens_group.add_command(regenerate_cmd, aliases=["r"])

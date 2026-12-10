@@ -15,7 +15,7 @@
 #    under the License.
 from __future__ import annotations
 
-from importlib.metadata import entry_points
+from importlib import metadata
 import io
 import itertools
 import json
@@ -32,7 +32,7 @@ import uuid
 
 import rich_click as click
 
-from exordos.common.version import get_project_version
+from exordos.common import version as common_version
 import exordos.constants as c
 
 if tp.TYPE_CHECKING:
@@ -79,7 +79,7 @@ def load_from_entry_point(group: str, name: str) -> tp.Any:
     """Load class from entry points."""
     # Select by group: before Python 3.12 a bare entry_points() is a dict of
     # group names, and iterating it yields strings, not entry points.
-    for ep in entry_points(group=group):
+    for ep in metadata.entry_points(group=group):
         if ep.name == name:
             return ep.load()
 
@@ -198,7 +198,7 @@ def get_version_suffix(version_type: c.VersionSuffixType, **kwargs) -> str:
         if "project_dir" not in kwargs:
             raise ValueError("project_dir is required for element version type")
         project_dir = kwargs["project_dir"]
-        return get_project_version(project_dir)
+        return common_version.get_project_version(project_dir)
 
     raise ValueError(f"Invalid version type {version_type}")
 
@@ -217,7 +217,8 @@ def get_directory_size(directory: str) -> int:
 
 
 def human_readable_size(size: int, decimal_places: int = 2):
-    for unit in ["B", "KB", "MB", "GB", "TB"]:
+    # The last unit labels the scaled value after the loop.
+    for unit in ["B", "KB", "MB", "GB", "TB"]:  # noqa: B007
         if size < 1024.0:
             break
         size /= 1024.0

@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 import time
 import typing as tp
-from urllib.parse import quote
+from urllib import parse
 
 import rich_click as click
 
@@ -27,7 +27,7 @@ from exordos import utils
 from exordos.backup import base as backup_base
 from exordos.backup import local as backup_local
 from exordos.backup import s3 as backup_s3
-from exordos.cmd.backup.constants import BackupPeriod
+from exordos.cmd.backup import constants
 from exordos.infra.libvirt import libvirt
 
 
@@ -189,10 +189,10 @@ def snapshot_export_cmd(
     exports = []
     for zvol in zvols:
         command = ["sudo", "zfs", "send"]
-        filename = f"{quote(zvol, safe='')}@{quote(snapshot_name, safe='')}"
+        filename = f"{parse.quote(zvol, safe='')}@{parse.quote(snapshot_name, safe='')}"
         if base_snapshot is not None:
             command.extend(["-i", f"{zvol}@{base_snapshot}"])
-            filename += f"--from-{quote(base_snapshot, safe='')}"
+            filename += f"--from-{parse.quote(base_snapshot, safe='')}"
         command.append(f"{zvol}@{snapshot_name}")
         filename += ".zfs"
         path = os.path.join(backup_dir, filename) if backup_dir is not None else None
@@ -415,8 +415,8 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
 @click.option(
     "-p",
     "--period",
-    default=BackupPeriod.D1.value,
-    type=click.Choice([p.value for p in BackupPeriod]),
+    default=constants.BackupPeriod.D1.value,
+    type=click.Choice([p.value for p in constants.BackupPeriod]),
     show_default=True,
     help="the regularity of backups",
 )
@@ -424,7 +424,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     "-o",
     "--offset",
     default=None,
-    type=click.Choice([p.value for p in BackupPeriod]),
+    type=click.Choice([p.value for p in constants.BackupPeriod]),
     show_default=True,
     help=(
         "The time offset of the first backup. If not provided, "
@@ -516,9 +516,9 @@ def backup_cmd(
             raise click.UsageError("Pass domain filters after the snapshot subcommand.")
         return
 
-    period = BackupPeriod(period)
+    period = constants.BackupPeriod(period)
     if offset:
-        offset = BackupPeriod(offset)
+        offset = constants.BackupPeriod(offset)
 
     # Forbid using both include and exclude options
     if name and exclude_name:
@@ -582,7 +582,7 @@ def backup_cmd(
             )
 
         # If --start is specified, period must be at least daily
-        if period.timeout < BackupPeriod.D1.timeout:
+        if period.timeout < constants.BackupPeriod.D1.timeout:
             raise click.UsageError(
                 "The '--start' option requires the period to be at least 1 day (1d)."
             )

@@ -21,8 +21,7 @@ import typing as tp
 import rich.console
 import rich.status
 
-from exordos.logger import ClickLogger
-from exordos.logger import DummyLogger
+from exordos import logger
 
 
 @contextlib.contextmanager
@@ -33,11 +32,11 @@ def status_done(message: str) -> tp.Generator[rich.status.Status, None, None]:
     log messages don't interleave with the spinner. On successful exit
     replaces the spinner line with a green checkmark followed by *message*.
     """
-    _real = ClickLogger.__instance__
-    ClickLogger.__instance__ = DummyLogger()
+    _real = logger.ClickLogger.__instance__
+    logger.ClickLogger.__instance__ = logger.DummyLogger()
     try:
         with rich.status.Status(message, spinner="dots") as status:
             yield status
     finally:
-        ClickLogger.__instance__ = _real
+        logger.ClickLogger.__instance__ = _real
     rich.console.Console().print(f"[green]\u2713[/green] {message}")

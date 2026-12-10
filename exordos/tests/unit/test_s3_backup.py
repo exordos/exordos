@@ -17,16 +17,16 @@ from __future__ import annotations
 
 import io
 import os
-from pathlib import Path
+import pathlib
 from unittest import mock
 
+from exordos import utils
 from exordos.backup import base
-from exordos.backup.s3 import S3QcowBackuper
-from exordos.utils import ReaderEncryptorIO
+from exordos.backup import s3
 
 
-def _backuper(region: str | None = "us-east-1") -> S3QcowBackuper:
-    return S3QcowBackuper(
+def _backuper(region: str | None = "us-east-1") -> s3.S3QcowBackuper:
+    return s3.S3QcowBackuper(
         endpoint_url="https://s3.example.test",
         access_key="access-key",
         secret_key="secret-key",
@@ -61,7 +61,7 @@ def test_upload_stream_preserves_environment_region(
     client_class: mock.MagicMock,
 ) -> None:
     with mock.patch.dict(os.environ, {"AWS_DEFAULT_REGION": "eu-west-1"}):
-        backuper = S3QcowBackuper(
+        backuper = s3.S3QcowBackuper(
             "https://s3.example.test",
             "access-key",
             "secret-key",
@@ -79,7 +79,7 @@ def test_upload_stream_preserves_environment_region(
 @mock.patch("exordos.backup.s3.s3_client.S3BackupClient")
 def test_upload_stream_preserves_aws_profile_region(
     client_class: mock.MagicMock,
-    tmp_path: Path,
+    tmp_path: pathlib.Path,
 ) -> None:
     config_path = tmp_path / "config"
     config_path.write_text("[profile backup]\nregion = ap-southeast-2\n")
@@ -104,14 +104,14 @@ def test_upload_stream_encrypts_content_and_suffixes_key(
     _backuper()._upload_stream(io.BytesIO(b"backup"), "domain.xml", encryption)
 
     uploaded_stream, bucket, key, size = client_class.return_value.upload.call_args.args
-    assert isinstance(uploaded_stream, ReaderEncryptorIO)
+    assert isinstance(uploaded_stream, utils.ReaderEncryptorIO)
     assert bucket == "test-bucket"
     assert key == "domain.xml.encrypted"
     assert size == 6
 
 
 def test_reader_encryptor_supports_repeated_eof_reads() -> None:
-    stream = ReaderEncryptorIO(
+    stream = utils.ReaderEncryptorIO(
         io.BytesIO(b"backup"),
         b"0123456789abcdef",
         b"fedcba9876543210",
@@ -127,7 +127,7 @@ def test_reader_encryptor_supports_repeated_eof_reads() -> None:
 
 def test_reader_encryptor_preserves_length_and_read_size_contract() -> None:
     plaintext = b"backup payload"
-    stream = ReaderEncryptorIO(
+    stream = utils.ReaderEncryptorIO(
         io.BytesIO(plaintext),
         b"0123456789abcdef",
         b"fedcba9876543210",

@@ -18,7 +18,7 @@ from __future__ import annotations
 import rich_click as click
 
 from exordos.clients import base_client
-from exordos.common.table import show_data
+from exordos.common import table
 
 # CLI command name -> (API action, help)
 POWER_ACTIONS = {
@@ -71,7 +71,9 @@ def _power_command(
     def power_cmd(ctx: click.Context, uuid_or_name: str) -> None:
         client = base_client.get_user_api_client(ctx.obj.auth_data)
         obj = base_client.get_entity(client, collection, uuid_or_name)
-        show_data(base_client.action_entity(client, collection, action, obj["uuid"]))
+        table.show_data(
+            base_client.action_entity(client, collection, action, obj["uuid"])
+        )
 
     return power_cmd
 

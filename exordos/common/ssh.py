@@ -14,7 +14,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-from contextlib import contextmanager
+import contextlib
 import os
 import shutil
 import tempfile
@@ -40,7 +40,7 @@ def generate_random_ssh_key_name(prefix: str = "id_ssh") -> str:
     return f"{prefix}_{random_hex}"
 
 
-@contextmanager
+@contextlib.contextmanager
 def generate_keys(
     key_pair_name: str | None = None,
     permanent: bool = False,
@@ -75,13 +75,13 @@ def generate_keys(
     keys_exist = os.path.exists(private_key_path) and os.path.exists(public_key_path)
 
     if not keys_exist:
-        from cryptography.hazmat.backends import default_backend
+        from cryptography.hazmat import backends
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
 
         # Generate new keys
         private_key = rsa.generate_private_key(
-            public_exponent=65537, key_size=2048, backend=default_backend()
+            public_exponent=65537, key_size=2048, backend=backends.default_backend()
         )
         public_key = private_key.public_key()
 

@@ -18,5 +18,6 @@ from __future__ import annotations
 import abc
 
 
-class AbstractInfraDriver(abc.ABC):
+# Marker base for infrastructure driver plugins.
+class AbstractInfraDriver(abc.ABC):  # noqa: B024
     pass

@@ -15,16 +15,16 @@
 #    under the License.
 
 import json
-from types import SimpleNamespace
+import types
 from unittest import mock
 import uuid as sys_uuid
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.cli import exordos
+from exordos.cmd import base
+from exordos.cmd import cli
 from exordos.cmd.iam.permission import commands as permission_commands
 from exordos.cmd.repo.store import commands as store_commands
 from exordos.common import table
@@ -56,7 +56,7 @@ def _list_commands():
         for child in getattr(command, "commands", {}).values():
             yield from visit(child)
 
-    return list(visit(exordos))
+    return list(visit(cli.exordos))
 
 
 @pytest.mark.parametrize("command", _list_commands(), ids=lambda cmd: cmd.help)
@@ -70,7 +70,9 @@ def test_list_cmd_json_preserves_resources(command, entities):
         mock.patch.object(base_client, "get_user_api_client"),
         mock.patch.object(base_client, "list_entities", return_value=entities),
     ):
-        result = CliRunner().invoke(command, args, obj=SimpleNamespace(auth_data={}))
+        result = testing.CliRunner().invoke(
+            command, args, obj=types.SimpleNamespace(auth_data={})
+        )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == entities
 
@@ -80,7 +82,7 @@ def test_list_cmd_json_preserves_filters_fields_and_post_fetch(output):
     post_fetch = mock.Mock(
         side_effect=lambda entities, kwargs: list(reversed(entities))
     )
-    group = create_entity_group(
+    group = base.create_entity_group(
         "node",
         "/parents/{parent_uuid}/nodes/",
         {"UUID": "uuid", "IP": lambda row: "computed"},
@@ -94,7 +96,7 @@ def test_list_cmd_json_preserves_filters_fields_and_post_fetch(output):
             base_client, "list_entities", return_value=entities
         ) as listing,
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             group,
             [
                 "list",
@@ -109,7 +111,7 @@ def test_list_cmd_json_preserves_filters_fields_and_post_fetch(output):
                 "-o",
                 output,
             ],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == list(reversed(entities))
@@ -122,10 +124,12 @@ def test_list_cmd_json_preserves_filters_fields_and_post_fetch(output):
 
 
 def test_list_cmd_json_rejects_watch_before_api_call():
-    group = create_entity_group("node", "/nodes/", {})
+    group = base.create_entity_group("node", "/nodes/", {})
     with mock.patch.object(base_client, "get_user_api_client") as client:
-        result = CliRunner().invoke(
-            group, ["list", "--watch", "-o", "json"], obj=SimpleNamespace(auth_data={})
+        result = testing.CliRunner().invoke(
+            group,
+            ["list", "--watch", "-o", "json"],
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 2
     assert result.stdout == ""
@@ -139,10 +143,10 @@ def test_latest_stable_elements_cmd_json_preserves_resources(entities):
         mock.patch.object(base_client, "get_user_api_client"),
         mock.patch.object(base_client, "list_entities", return_value=entities),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             store_commands.latest_stable_elements_cmd,
             ["-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == entities
@@ -158,10 +162,10 @@ def test_by_role_cmd_json_preserves_permissions():
             return_value=[{"permission": "/permissions/" + UUID}],
         ),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             permission_commands.by_role_cmd,
             [UUID, "-o", "json"],
-            obj=SimpleNamespace(auth_data={}),
+            obj=types.SimpleNamespace(auth_data={}),
         )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == [ENTITY]

@@ -19,19 +19,19 @@ import json
 from unittest import mock
 
 from bazooka import exceptions as bazooka_exc
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos import constants as c
-from exordos.cmd.secret import secret_group
-from exordos.common.cmd_context import ContextObject
+from exordos.cmd import secret
+from exordos.common import cmd_context
 
 
 def _invoke(*args: str):
-    return CliRunner().invoke(
-        secret_group,
+    return testing.CliRunner().invoke(
+        secret.secret_group,
         list(args),
-        obj=ContextObject(
+        obj=cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,

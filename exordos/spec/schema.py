@@ -53,8 +53,7 @@ class Parsed:
 
 def validate_yaml(data: dict, schema: tp.Optional[dict]) -> None:
     try:
-        from jsonschema.exceptions import ValidationError
-        from jsonschema.exceptions import _WrappedReferencingError
+        from jsonschema import exceptions
         import openapi_schema_validator
 
         if data and schema:
@@ -62,9 +61,9 @@ def validate_yaml(data: dict, schema: tp.Optional[dict]) -> None:
                 openapi_schema_validator.validate(
                     data, schema, cls=openapi_schema_validator.OAS30Validator
                 )
-            except ValidationError as err:
+            except exceptions.ValidationError as err:
                 raise ValueError(f"{err.message} in {err.json_path}")
-            except _WrappedReferencingError as err:
+            except exceptions._WrappedReferencingError as err:
                 raise ValueError(f"Not found {err.ref} in schema")
     except ModuleNotFoundError:
         pass
@@ -495,7 +494,7 @@ def mutate_manifest(manifest: dict, scheme: dict) -> dict:
     manifest = mutate_resource_types(manifest)
     imported_fields = {}
     for resource_type, resource in manifest["resources"].items():
-        for resource_name, resource_value in resource.items():
+        for resource_value in resource.values():
             walk_replace(
                 resource_type, manifest, scheme, resource_value, imported_fields
             )

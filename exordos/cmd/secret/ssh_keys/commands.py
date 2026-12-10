@@ -25,12 +25,11 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
+from exordos.cmd import base
 from exordos.common import compute
-from exordos.common.table import show_resource
+from exordos.common import table
+
+show_resource = table.show_resource
 
 ENTITY = "ssh_key"
 ENTITY_COLLECTION = c.SSH_KEY_COLLECTION
@@ -43,7 +42,7 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-ssh_keys_group = create_entity_group(
+ssh_keys_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_clear_command=True, add_tags_command=True
 )
 
@@ -55,7 +54,7 @@ ssh_keys_group = create_entity_group(
     f"`exordos secret ssh_keys add --element dbaas --user ubuntu --target_public_key ~/.ssh/id_rsa.pub`. "
     "Existing SSH keys are skipped; creation continues for the remaining targets.",
 )
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -124,7 +123,7 @@ ssh_keys_group = create_entity_group(
     required=False,
     help="key or path to it, for example: /home/user/.ssh/id_rsa.pub",
 )
-@tag_options()
+@base.tag_options()
 def add_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID | None,
@@ -140,7 +139,7 @@ def add_cmd(
     tags: tuple[str, ...] = (),
     output: str = "table",
 ) -> None:
-    tag_data = tags_payload(tags)
+    tag_data = base.tags_payload(tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
 
     data: dict[str, tp.Any] = {
@@ -239,7 +238,7 @@ def add_cmd(
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -267,7 +266,7 @@ def add_cmd(
     default=None,
     help=f"Description of the {ENTITY}",
 )
-@tag_options(update=True)
+@base.tag_options(update=True)
 def update_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID,
@@ -278,7 +277,7 @@ def update_cmd(
     clear_tags: bool = False,
     output: str = "table",
 ) -> None:
-    tag_data = tags_payload(tags, clear_tags)
+    tag_data = base.tags_payload(tags, clear_tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = {}
     if project_id is not None:

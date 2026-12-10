@@ -23,11 +23,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ELEMENT_ENTITY = "repo element"
 
@@ -95,7 +92,7 @@ def elements_group():
 
 
 # Add list command to elements subgroup
-_elements_group = create_entity_group(
+_elements_group = base.create_entity_group(
     ELEMENT_ENTITY,
     c.REPOSITORY_ELEMENT_COLLECTION,
     ELEMENT_FIELDS_MAP,
@@ -114,8 +111,8 @@ elements_group.add_command(_elements_group.commands["delete"], aliases=["d"])
 
 @click.command("update", help="Update repo element tags by UUID or unique name")
 @click.argument("uuid", type=str)
-@tag_options(update=True)
-@output_option
+@base.tag_options(update=True)
+@base.output_option
 @click.pass_context
 def update_cmd(
     ctx: click.Context,
@@ -124,14 +121,14 @@ def update_cmd(
     clear_tags: bool = False,
     output: str = "table",
 ) -> None:
-    data = tags_payload(tags, clear_tags)
+    data = base.tags_payload(tags, clear_tags)
     if not data:
         raise click.UsageError("Provide at least one --tag or use --clear-tags.")
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     entity = base_client.update_entity(
         client, c.REPOSITORY_ELEMENT_COLLECTION, uuid, data
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 elements_group.add_command(update_cmd, aliases=["u"])

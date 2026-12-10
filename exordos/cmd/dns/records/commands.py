@@ -22,9 +22,8 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "record"
 ENTITY_COLLECTION = c.RECORD_COLLECTION
@@ -39,7 +38,7 @@ FIELDS_MAP = {
 }
 
 
-records_group = create_entity_group(
+records_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, parents=["domain"]
 )
 
@@ -127,14 +126,14 @@ def add_cmd(
     entity = base_client.add_entity(
         client, ENTITY_COLLECTION.format(domain_uuid=domain_uuid), data
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 records_group.add_command(add_cmd, aliases=["a"])
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -199,7 +198,7 @@ def update_cmd(
     entity = base_client.update_entity(
         client, ENTITY_COLLECTION.format(domain_uuid=domain_uuid), uuid, data
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 records_group.add_command(update_cmd, aliases=["u"])

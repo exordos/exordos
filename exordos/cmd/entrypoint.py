@@ -19,13 +19,13 @@ import sys
 def main() -> None:
     """Handle interruption while loading or running the CLI."""
     try:
-        from click import Abort
+        import click
 
-        from exordos.cmd.cli import main as cli_main
+        import exordos.cmd.cli as cli
 
         try:
-            cli_main()
-        except Abort:
+            cli.main()
+        except click.Abort:
             raise KeyboardInterrupt from None
     except KeyboardInterrupt:
         print("Error: Interrupted by user", file=sys.stderr)

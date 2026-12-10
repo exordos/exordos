@@ -25,9 +25,7 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
+from exordos.cmd import base
 
 ENTITY = "config"
 ENTITY_COLLECTION = c.CONFIG_COLLECTION
@@ -42,7 +40,7 @@ FIELDS_MAP = {
 }
 
 
-configs_group = create_entity_group(
+configs_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -98,7 +96,7 @@ configs_group = create_entity_group(
 )
 @click.argument("node", type=click.UUID)
 @click.pass_context
-@tag_options()
+@base.tag_options()
 def add_config_from_env_cmd(
     ctx: click.Context,
     project_id: sys_uuid.UUID,
@@ -111,7 +109,7 @@ def add_config_from_env_cmd(
     node: sys_uuid.UUID,
     tags: tuple[str, ...] = (),
 ) -> None:
-    tag_data = tags_payload(tags)
+    tag_data = base.tags_payload(tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
 
     envs = {}

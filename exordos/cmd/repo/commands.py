@@ -21,26 +21,24 @@ import shutil
 import typing as tp
 import uuid as sys_uuid
 
-from packaging.version import InvalidVersion
-from packaging.version import Version
+from packaging import version as packaging_version
 import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
 from exordos.clients import repo as repo_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
+from exordos.cmd import base
 from exordos.cmd.repo.elements import commands as elements_commands
 from exordos.cmd.repo.store import commands as store_commands
-from exordos.common.table import get_table
-from exordos.common.table import print_table
-from exordos.common.table import show_resource
+from exordos.common import table as common_table
 from exordos.repo import utils as repo_utils
 
+show_resource = common_table.show_resource
+
 if tp.TYPE_CHECKING:
-    from exordos.common.cmd_context import ContextObject
+    from exordos.common import cmd_context
+
+    ContextObject = cmd_context.ContextObject
 
 
 # Repository management constants and functions
@@ -93,8 +91,8 @@ def versions_cmd(name: str, repo_url: str, stable: bool, output: str) -> None:
         parsed = []
         for version in versions:
             try:
-                value = Version(version)
-            except InvalidVersion:
+                value = packaging_version.Version(version)
+            except packaging_version.InvalidVersion:
                 continue
             if not stable or not value.is_prerelease:
                 parsed.append((value, version))
@@ -108,14 +106,14 @@ def versions_cmd(name: str, repo_url: str, stable: bool, output: str) -> None:
     if output == "json":
         click.echo(json.dumps(entries))
     else:
-        table = get_table("Version", "Latest")
+        table = common_table.get_table("Version", "Latest")
         for entry in entries:
             table.add_row(entry["version"], "yes" if entry["latest"] else "")
-        print_table(table)
+        common_table.print_table(table)
 
 
 # Repository list and delete commands (from create_entity_group)
-_repository_group = create_entity_group(
+_repository_group = base.create_entity_group(
     REPOSITORY_ENTITY,
     c.REPOSITORY_COLLECTION,
     REPOSITORY_FIELDS_MAP,
@@ -132,7 +130,7 @@ repository_group.add_command(_repository_group.commands["delete"], aliases=["d"]
 
 
 @click.command("add", help=f"Add a new {REPOSITORY_ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -198,7 +196,7 @@ repository_group.add_command(_repository_group.commands["delete"], aliases=["d"]
     default=None,
     help="Password for the repository",
 )
-@tag_options()
+@base.tag_options()
 def repository_add_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID | None,
@@ -214,7 +212,7 @@ def repository_add_cmd(
     output: str = "table",
     tags: tuple[str, ...] = (),
 ) -> None:
-    tag_data = tags_payload(tags)
+    tag_data = base.tags_payload(tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     if uuid is None:
         uuid = sys_uuid.uuid4()
@@ -236,7 +234,7 @@ def repository_add_cmd(
 
 
 @click.command("update", help=f"Update {REPOSITORY_ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -306,7 +304,7 @@ def repository_add_cmd(
     default=None,
     help="Password for the repository",
 )
-@tag_options(update=True)
+@base.tag_options(update=True)
 def repository_update_cmd(
     ctx: click.Context,
     uuid: str,
@@ -324,7 +322,7 @@ def repository_update_cmd(
     tags: tuple[str, ...] = (),
     clear_tags: bool = False,
 ) -> None:
-    tag_data = tags_payload(tags, clear_tags)
+    tag_data = base.tags_payload(tags, clear_tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = {}
     if project_id is not None:

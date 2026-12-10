@@ -18,16 +18,16 @@ from __future__ import annotations
 import json
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
-from exordos.cmd.iam import iam_group
+from exordos.cmd import iam
 from exordos.cmd.iam.idp import commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 
-def _ctx() -> ContextObject:
-    return ContextObject(
+def _ctx() -> cmd_context.ContextObject:
+    return cmd_context.ContextObject(
         auth_data={},
         cfg_path=None,
         developer_key_path=None,
@@ -45,7 +45,9 @@ def test_well_known_cmd_prints_openid_configuration() -> None:
         base_client._get_entity_uuid.return_value = idp
         client.get.return_value = config
 
-        result = CliRunner().invoke(iam_group, ["i", "well-known", idp], obj=_ctx())
+        result = testing.CliRunner().invoke(
+            iam.iam_group, ["i", "well-known", idp], obj=_ctx()
+        )
 
     assert result.exit_code == 0, result.exception
     base_client._get_entity_uuid.assert_called_once_with(
@@ -82,7 +84,7 @@ def test_add_cmd_nonce_required(flag: str | None, expected: bool) -> None:
 
     with mock.patch.object(commands, "base_client") as base_client:
         base_client.add_entity.return_value = {}
-        result = CliRunner().invoke(iam_group, args, obj=_ctx())
+        result = testing.CliRunner().invoke(iam.iam_group, args, obj=_ctx())
 
     assert result.exit_code == 0, result.output
     data = base_client.add_entity.call_args.args[2]
@@ -106,8 +108,11 @@ def test_list_cmd_shows_project_and_client_uuid(output) -> None:
         mock.patch("exordos.cmd.base.base_client.list_entities", return_value=[idp]),
         mock.patch("exordos.cmd.base.base_client.get_user_api_client"),
     ):
-        result = CliRunner().invoke(
-            iam_group, ["i", "list", "-o", output], obj=_ctx(), env={"COLUMNS": "400"}
+        result = testing.CliRunner().invoke(
+            iam.iam_group,
+            ["i", "list", "-o", output],
+            obj=_ctx(),
+            env={"COLUMNS": "400"},
         )
 
     assert result.exit_code == 0, result.exception
@@ -137,7 +142,7 @@ def test_update_cmd_sends_only_given_fields() -> None:
 
     with mock.patch.object(commands, "base_client") as base_client:
         base_client.update_entity.return_value = {"uuid": idp}
-        result = CliRunner().invoke(iam_group, args, obj=_ctx())
+        result = testing.CliRunner().invoke(iam.iam_group, args, obj=_ctx())
 
     assert result.exit_code == 0, result.exception
     base_client.update_entity.assert_called_once_with(
@@ -155,8 +160,8 @@ def test_update_cmd_sends_only_given_fields() -> None:
 
 def test_update_cmd_invalid_callback() -> None:
     with mock.patch.object(commands, "base_client") as base_client:
-        result = CliRunner().invoke(
-            iam_group, ["i", "u", "my-idp", "--callback", "{bad"], obj=_ctx()
+        result = testing.CliRunner().invoke(
+            iam.iam_group, ["i", "u", "my-idp", "--callback", "{bad"], obj=_ctx()
         )
 
     assert result.exit_code != 0
@@ -169,6 +174,8 @@ def test_well_known_cmd_alias() -> None:
         base_client._get_entity_uuid.return_value = "idp-uuid"
         base_client.get_user_api_client.return_value.get.return_value = {}
 
-        result = CliRunner().invoke(iam_group, ["i", "wk", "my-idp"], obj=_ctx())
+        result = testing.CliRunner().invoke(
+            iam.iam_group, ["i", "wk", "my-idp"], obj=_ctx()
+        )
 
     assert result.exit_code == 0, result.exception

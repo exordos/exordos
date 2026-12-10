@@ -17,10 +17,10 @@ from __future__ import annotations
 
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 
-from exordos.cmd.network import network_group
-from exordos.common.cmd_context import ContextObject
+from exordos.cmd import network
+from exordos.common import cmd_context
 
 UUID = "11111111-1111-1111-1111-111111111111"
 PROJECT_ID = "22222222-2222-2222-2222-222222222222"
@@ -32,10 +32,10 @@ ROUTE_URL = f"/v1/network/lb/{LB_UUID}/vhosts/{VHOST_UUID}/routes/"
 
 
 def _invoke(*args: str):
-    return CliRunner().invoke(
-        network_group,
+    return testing.CliRunner().invoke(
+        network.network_group,
         list(args),
-        obj=ContextObject(
+        obj=cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,

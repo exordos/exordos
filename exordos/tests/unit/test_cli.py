@@ -17,15 +17,15 @@ import json
 import pathlib
 import subprocess
 import sys
-from unittest.mock import MagicMock
+from unittest import mock as unittest_mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
-from requests.exceptions import RequestException
+from requests import exceptions
 
+from exordos.cmd import base
 from exordos.cmd import cli
 from exordos.cmd import entrypoint
-from exordos.cmd.base import create_entity_group
 
 try:
     import tomllib
@@ -35,9 +35,9 @@ except ModuleNotFoundError:
 
 @pytest.mark.parametrize("args", [[], ["--help"]])
 def test_create_entity_group_without_subcommand_shows_help(args) -> None:
-    group = create_entity_group("widget", "v1/widgets/", {})
+    group = base.create_entity_group("widget", "v1/widgets/", {})
 
-    result = CliRunner().invoke(group, args)
+    result = testing.CliRunner().invoke(group, args)
 
     assert result.exit_code == (2 if not args else 0)
     assert "Manage widgets" in result.output
@@ -47,7 +47,7 @@ def test_create_entity_group_without_subcommand_shows_help(args) -> None:
 
 
 def test_exordos_dbaas_instances_without_subcommand_shows_help() -> None:
-    result = CliRunner().invoke(
+    result = testing.CliRunner().invoke(
         cli.exordos, ["--config", "missing.yaml", "dbaas", "instances"]
     )
 
@@ -76,7 +76,7 @@ def test_exordos_password_input_is_hidden(monkeypatch, option, interactive) -> N
         args.append("secret-password")
     args.extend(["--user", "alice", "capture-password"])
 
-    result = CliRunner().invoke(cli.exordos, args, input="secret-password\n")
+    result = testing.CliRunner().invoke(cli.exordos, args, input="secret-password\n")
 
     assert result.exit_code == 0, result.output
     assert captured["password"] == "secret-password"
@@ -85,10 +85,10 @@ def test_exordos_password_input_is_hidden(monkeypatch, option, interactive) -> N
 
 
 def test_refresh_token_auth_does_not_prompt_for_password(monkeypatch) -> None:
-    prompt = MagicMock()
+    prompt = unittest_mock.MagicMock()
     monkeypatch.setattr(cli.click, "prompt", prompt)
 
-    runner = CliRunner()
+    runner = testing.CliRunner()
     result = runner.invoke(
         cli.exordos,
         ["--user", "alice", "--refresh-token", "refresh-token", "auth", "--help"],
@@ -100,10 +100,10 @@ def test_refresh_token_auth_does_not_prompt_for_password(monkeypatch) -> None:
 
 
 def test_settings_command_does_not_prompt_for_password(monkeypatch) -> None:
-    prompt = MagicMock()
+    prompt = unittest_mock.MagicMock()
     monkeypatch.setattr(cli.click, "prompt", prompt)
 
-    runner = CliRunner()
+    runner = testing.CliRunner()
     result = runner.invoke(
         cli.exordos,
         ["--config", "missing.yaml", "--user", "alice", "settings", "view", "--raw"],
@@ -139,8 +139,10 @@ def test_explain_says_so_when_there_is_no_body() -> None:
 
 def test_main_reports_an_http_error_instead_of_raising_it(monkeypatch, capsys) -> None:
     """HTTP failures print their reason and exit with status 1."""
-    response = MagicMock(status_code=400, text=POLICY_REFUSAL)
-    failing = MagicMock(side_effect=RequestException(response=response))
+    response = unittest_mock.MagicMock(status_code=400, text=POLICY_REFUSAL)
+    failing = unittest_mock.MagicMock(
+        side_effect=exceptions.RequestException(response=response)
+    )
     monkeypatch.setattr(cli, "exordos", failing)
 
     with pytest.raises(SystemExit) as exit_code:
@@ -165,9 +167,13 @@ def test_the_console_script_goes_through_the_error_handling() -> None:
 def test_main_escapes_terminal_controls(monkeypatch, capsys, structured) -> None:
     detail = "denied\x1b[2J\x1b]52;c;payload\x07\r\b\x9b"
     body = json.dumps({"message": detail}) if structured else detail
-    response = MagicMock(status_code=400, text=body)
+    response = unittest_mock.MagicMock(status_code=400, text=body)
     monkeypatch.setattr(
-        cli, "exordos", MagicMock(side_effect=RequestException(response=response))
+        cli,
+        "exordos",
+        unittest_mock.MagicMock(
+            side_effect=exceptions.RequestException(response=response)
+        ),
     )
     with pytest.raises(SystemExit):
         cli.main()
@@ -180,7 +186,7 @@ def test_main_escapes_terminal_controls(monkeypatch, capsys, structured) -> None
 
 @pytest.mark.parametrize("error", [KeyboardInterrupt, cli.click.Abort])
 def test_main_reports_user_interruption(monkeypatch, capsys, error) -> None:
-    monkeypatch.setattr(cli, "exordos", MagicMock(side_effect=error))
+    monkeypatch.setattr(cli, "exordos", unittest_mock.MagicMock(side_effect=error))
 
     with pytest.raises(SystemExit) as exit_code:
         entrypoint.main()
@@ -267,11 +273,11 @@ def test_push_global_credentials_reach_realm_driver(
     from exordos.cmd.repo import commands
     from exordos.repo import realm
 
-    factory = MagicMock()
+    factory = unittest_mock.MagicMock()
     monkeypatch.setattr(realm, "realm_authenticator", factory)
-    push = MagicMock()
+    push = unittest_mock.MagicMock()
     monkeypatch.setattr(commands.repo_utils, "do_push", push)
-    result = CliRunner().invoke(
+    result = testing.CliRunner().invoke(
         cli.exordos,
         [
             "--config",
@@ -314,10 +320,10 @@ def test_push_keeps_saved_realm_when_global_options_omitted(
 ) -> None:
     from exordos.cmd.repo import commands
 
-    load = MagicMock()
+    load = unittest_mock.MagicMock()
     monkeypatch.setattr(commands.repo_utils, "load_repo_driver", load)
-    monkeypatch.setattr(commands.repo_utils, "do_push", MagicMock())
-    result = CliRunner().invoke(
+    monkeypatch.setattr(commands.repo_utils, "do_push", unittest_mock.MagicMock())
+    result = testing.CliRunner().invoke(
         cli.exordos,
         [
             "--config",
@@ -340,12 +346,12 @@ def test_push_global_access_token_without_credentials(tmp_path, monkeypatch, opt
     from exordos.cmd.repo import commands
     from exordos.repo import realm
 
-    push = MagicMock()
+    push = unittest_mock.MagicMock()
     monkeypatch.setattr(commands.repo_utils, "do_push", push)
     with unittest_mock.patch.object(
         realm.base_client.CoreIamAuthenticator, "authenticate"
     ) as authenticate:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             cli.exordos,
             [
                 "--config",

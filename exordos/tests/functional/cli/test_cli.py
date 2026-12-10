@@ -17,8 +17,8 @@
 import os
 import tempfile
 
-from click.globals import get_current_context
-from click.testing import CliRunner
+from click import globals
+from click import testing
 
 from exordos import utils
 from exordos.cmd import cli
@@ -27,7 +27,7 @@ from exordos.cmd.settings import config as settings_config
 
 class TestCli:
     def setup_method(self):
-        self.runner = CliRunner()
+        self.runner = testing.CliRunner()
         self._config = os.path.join(
             utils.PROJECT_PATH,
             "exordos",
@@ -51,7 +51,7 @@ class TestCli:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
             settings_config.save_config(cli_config_data, f.name)
             saved = settings_config.load_config(
-                get_current_context(silent=True), f.name
+                globals.get_current_context(silent=True), f.name
             )
             assert saved["current-realm"] == cli_config_data["current-realm"]
 
@@ -130,7 +130,7 @@ class TestCli:
             assert f"realm '{new_realm}' set" in result.output
 
             saved = settings_config.load_config(
-                get_current_context(silent=True), f.name
+                globals.get_current_context(silent=True), f.name
             )
             realm_data = saved["realms"][new_realm]
             assert realm_data["local"] is True

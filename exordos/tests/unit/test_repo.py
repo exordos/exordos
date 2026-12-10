@@ -16,7 +16,7 @@
 
 """Unit tests for exordos.clients.repo module."""
 
-from unittest.mock import patch
+from unittest import mock
 import urllib.request
 
 import pytest
@@ -94,13 +94,13 @@ class TestCheckRepo:
     """Tests for check_repo function."""
 
     def test_check_repo_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"OK"
             repo.Repository("http://example.com").check_repo()
             mock_get.assert_called_once_with("http://example.com")
 
     def test_check_repo_failure(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.side_effect = Exception("Connection error")
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository("http://example.com").check_repo()
@@ -123,13 +123,13 @@ class TestGetElementHtml:
     """Tests for get_element_html function."""
 
     def test_get_element_html_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"<html><body>content</body></html>"
             result = repo.Repository.element_html("http://example.com/demo")
             assert result == "<html><body>content</body></html>"
 
     def test_get_element_html_not_found(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.side_effect = Exception("404 Not Found")
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository.element_html("http://example.com/demo")
@@ -209,7 +209,7 @@ class TestGetElementInventory:
     """Tests for repo.get_element_inventory function."""
 
     def test_get_element_inventory_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b'{"elements": {"demo": {}}}'
             result = repo.Repository._element_inventory(
                 "http://example.com/inventory.json"
@@ -217,7 +217,7 @@ class TestGetElementInventory:
             assert result == {"elements": {"demo": {}}}
 
     def test_get_element_inventory_parse_error(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"invalid json"
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository._element_inventory("http://example.com/inventory.json")
@@ -248,7 +248,7 @@ class TestGetElementOpenapiArtifact:
     """Tests for get_element_openapi_artifact function."""
 
     def test_element_openapi_artifact_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"openapi: 3.0.0\ninfo:\n  title: Test"
             result = repo.Repository._element_openapi_artifact(
                 "http://example.com/artifact.yaml"
@@ -257,7 +257,7 @@ class TestGetElementOpenapiArtifact:
             assert result["info"]["title"] == "Test"
 
     def test_element_openapi_artifact_parse_error(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"broken: yaml: : :"
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository._element_openapi_artifact(
@@ -270,7 +270,7 @@ class TestGetManifest:
     """Tests for _get_manifest function."""
 
     def test_get_manifest_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"key: value"
             result = repo.Repository.get_manifest_by_url(
                 "http://example.com/manifest.yaml"
@@ -278,14 +278,14 @@ class TestGetManifest:
             assert result == {"key": "value"}
 
     def test_get_manifest_not_mapping(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"- item1\n- item2"
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository.get_manifest_by_url("http://example.com/manifest.yaml")
             assert "not a YAML mapping" in str(exc_info.value)
 
     def test_get_manifest_parse_error(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b"invalid: yaml: :"
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository.get_manifest_by_url("http://example.com/manifest.yaml")
@@ -324,34 +324,36 @@ class TestDownloadManifest:
     """Tests for download_manifest function."""
 
     def test_download_manifest_basic(self):
-        with patch("exordos.clients.repo.Repository.check_repo"):
-            with patch("exordos.clients.repo.Repository.element_url") as mock_get_url:
+        with mock.patch("exordos.clients.repo.Repository.check_repo"):
+            with mock.patch(
+                "exordos.clients.repo.Repository.element_url"
+            ) as mock_get_url:
                 mock_get_url.return_value = "http://example.com/demo"
-                with patch(
+                with mock.patch(
                     "exordos.clients.repo.Repository.element_html"
                 ) as mock_get_html:
                     mock_get_html.return_value = '<a href="1.0.0/">1.0.0/</a>'
-                    with patch(
+                    with mock.patch(
                         "exordos.clients.repo.Repository._get_latest_version"
                     ) as mock_latest:
                         mock_latest.return_value = "1.0.0"
-                        with patch(
+                        with mock.patch(
                             "exordos.clients.repo.Repository.get_inventory_url"
                         ) as mock_inv_url:
                             mock_inv_url.return_value = (
                                 "http://example.com/demo/1.0.0/inventory.json"
                             )
-                            with patch(
+                            with mock.patch(
                                 "exordos.clients.repo.Repository.get_element_inventory"
                             ) as mock_inv:
                                 mock_inv.return_value = {
                                     "manifests": ["/demo/1.0.0/manifests/demo.yaml"]
                                 }
-                                with patch(
+                                with mock.patch(
                                     "exordos.clients.repo.Repository._manifest_url"
                                 ) as mock_man_url:
                                     mock_man_url.return_value = "http://example.com/demo/1.0.0/manifests/demo.yaml"
-                                    with patch(
+                                    with mock.patch(
                                         "exordos.clients.repo.Repository.get_manifest"
                                     ) as mock_man:
                                         mock_man.return_value = {"version": "1.0.0"}
@@ -365,44 +367,46 @@ class TestDownloadManifestInventory:
     """Tests for download_manifest_inventory function."""
 
     def test_download_manifest_inventory_basic(self):
-        with patch("exordos.clients.repo.Repository.check_repo"):
-            with patch("exordos.clients.repo.Repository.element_url") as mock_get_url:
+        with mock.patch("exordos.clients.repo.Repository.check_repo"):
+            with mock.patch(
+                "exordos.clients.repo.Repository.element_url"
+            ) as mock_get_url:
                 mock_get_url.return_value = "http://example.com/demo"
-                with patch(
+                with mock.patch(
                     "exordos.clients.repo.Repository.element_html"
                 ) as mock_get_html:
                     mock_get_html.return_value = '<a href="1.0.0/">1.0.0/</a>'
-                    with patch(
+                    with mock.patch(
                         "exordos.clients.repo.Repository.get_versions"
                     ) as mock_versions:
                         mock_versions.return_value = ["1.0.0"]
-                        with patch(
+                        with mock.patch(
                             "exordos.clients.repo.Repository._get_latest_version"
                         ) as mock_latest:
                             mock_latest.return_value = "1.0.0"
-                            with patch(
+                            with mock.patch(
                                 "exordos.clients.repo.Repository.get_inventory_url"
                             ) as mock_inv_url:
                                 mock_inv_url.return_value = (
                                     "http://example.com/demo/1.0.0/inventory.json"
                                 )
-                                with patch(
+                                with mock.patch(
                                     "exordos.clients.repo.Repository._element_inventory"
                                 ) as mock_inv:
                                     mock_inv.return_value = {
                                         "manifests": ["/demo/1.0.0/manifests/demo.yaml"]
                                     }
-                                    with patch(
+                                    with mock.patch(
                                         "exordos.clients.repo.Repository.get_manifest_path_from_inventory"
                                     ) as mock_path:
                                         mock_path.return_value = (
                                             "/demo/1.0.0/manifests/demo.yaml"
                                         )
-                                        with patch(
+                                        with mock.patch(
                                             "exordos.clients.repo.Repository._manifest_url"
                                         ) as mock_man_url:
                                             mock_man_url.return_value = "http://example.com/demo/1.0.0/manifests/demo.yaml"
-                                            with patch(
+                                            with mock.patch(
                                                 "exordos.clients.repo.Repository.get_manifest_by_url"
                                             ) as mock_man:
                                                 mock_man.return_value = {
@@ -423,13 +427,13 @@ class TestGetAllElements:
     """Tests for get_all_elements function."""
 
     def test_get_all_elements_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b'{"elements": {"demo": {}, "api": {}}}'
             result = repo.Repository("http://example.com").get_all_elements()
             assert result == ["api", "demo"]
 
     def test_get_all_elements_404(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_http_error = urllib.request.HTTPError(
                 "http://example.com/inventory.json", 404, "Not Found", None, None
             )
@@ -443,7 +447,7 @@ class TestGetElementVersions:
     """Tests for get_element_versions function."""
 
     def test_get_element_versions_basic(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.side_effect = [
                 b"repo root",
                 b'<a href="1.0.0/">1.0.0/</a><a href="1.1.0/">1.1.0/</a><a href="latest/">latest/</a>',
@@ -454,7 +458,7 @@ class TestGetElementVersions:
             assert result == ["1.0.0", "1.1.0"]
 
     def test_get_element_versions_not_found(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.side_effect = [
                 b"repo root",
                 Exception("404 Not Found"),
@@ -464,7 +468,7 @@ class TestGetElementVersions:
             assert "not found" in str(exc_info.value).lower()
 
     def test_get_element_versions_empty(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.side_effect = [
                 b"repo root",
                 b"<html></html>",
@@ -478,7 +482,7 @@ class TestGetElementVersionsByInventory:
     """Tests for get_element_versions_by_inventory function."""
 
     def test_get_element_versions_by_inventory_success(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = (
                 b'{"elements": {"demo": {"1.0.0": {}, "1.1.0": {}}}}'
             )
@@ -488,7 +492,7 @@ class TestGetElementVersionsByInventory:
             assert result == ["1.0.0", "1.1.0"]
 
     def test_get_element_versions_by_inventory_not_found(self):
-        with patch("exordos.clients.repo._http_get") as mock_get:
+        with mock.patch("exordos.clients.repo._http_get") as mock_get:
             mock_get.return_value = b'{"elements": {"api": {"1.0.0": {}}}}'
             with pytest.raises(repo.ManifestNotFound) as exc_info:
                 repo.Repository("http://example.com").get_element_versions_by_inventory(

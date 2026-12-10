@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import rich_click as click
 
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.metapaas.s3.buckets import commands as buckets_commands
 from exordos.cmd.metapaas.s3.instances import commands as instances_commands
 from exordos.cmd.metapaas.s3.keys import commands as keys_commands
@@ -25,6 +25,8 @@ from exordos.cmd.metapaas.s3.policies import commands as policies_commands
 from exordos.cmd.metapaas.s3.user_policies import commands as user_policies_commands
 from exordos.cmd.metapaas.s3.users import commands as users_commands
 from exordos.cmd.metapaas.s3.versions import commands as versions_commands
+
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 
 @click.group(

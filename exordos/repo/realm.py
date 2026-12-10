@@ -33,6 +33,8 @@ from exordos.clients import base as base_client
 from exordos.cmd.settings import config as settings_config
 from exordos.repo import nginx
 
+_DEFAULT_LOGGER = logger_base.ClickLogger()
+
 
 class _BearerAuth(requests.auth.AuthBase):
     """Sign every request with a fresh token of the realm's IAM login."""
@@ -112,7 +114,7 @@ class RealmRepoDriver(nginx.NginxRepoDriver):
         name: str = "realm_repo",
         realm: str | None = None,
         cfg_path: str = c.CONFIG_FILE,
-        logger: logger_base.AbstractLogger = logger_base.ClickLogger(),
+        logger: logger_base.AbstractLogger = _DEFAULT_LOGGER,
         authenticator: base_client.CoreIamAuthenticator | None = None,
         otp_prompt: tp.Callable[[], str] | None = None,
         user: str | None = None,

@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+import pathlib
 import re
 import typing as tp
 import urllib.parse
@@ -26,8 +26,10 @@ import urllib.request
 import yaml
 
 from exordos import constants as c
+from exordos import exceptions
 from exordos.common import version as version_lib
-from exordos.exceptions import ManifestNotFound
+
+ManifestNotFound = exceptions.ManifestNotFound
 
 
 def _join_url(*parts: str) -> str:
@@ -248,7 +250,7 @@ class Repository:
     ) -> str:
         target_manifest_path = None
         for manifest_path in inventory["manifests"]:
-            stem = Path(manifest_path).stem
+            stem = pathlib.Path(manifest_path).stem
             if stem == manifest_name:
                 target_manifest_path = manifest_path
         if target_manifest_path is None:

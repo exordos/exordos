@@ -21,9 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "user"
 ENTITY_COLLECTION = c.S3_USER_COLLECTION
@@ -36,13 +35,13 @@ FIELDS_MAP = {
 }
 
 
-users_group = create_entity_group(
+users_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, parents=["instance"]
 )
 
 
 @click.command("add", help=f"Add a new {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -101,11 +100,11 @@ def add_cmd(
     entity = base_client.add_entity(
         client, ENTITY_COLLECTION.format(instance_uuid=instance_uuid), data
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -140,7 +139,7 @@ def update_cmd(
     entity = base_client.update_entity(
         client, ENTITY_COLLECTION.format(instance_uuid=instance_uuid), uuid, data
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 users_group.add_command(add_cmd, aliases=["a"])

@@ -21,7 +21,7 @@ import os
 import tempfile
 import unittest
 
-from exordos.token_cache import TokenCache
+from exordos import token_cache
 
 
 class TestTokenCache(unittest.TestCase):
@@ -30,7 +30,7 @@ class TestTokenCache(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.temp_dir = tempfile.mkdtemp()
-        self.cache = TokenCache(cache_dir=self.temp_dir)
+        self.cache = token_cache.TokenCache(cache_dir=self.temp_dir)
 
     def tearDown(self):
         """Clean up test fixtures."""

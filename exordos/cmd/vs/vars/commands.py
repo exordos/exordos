@@ -24,10 +24,10 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
+
+show_data = table.show_data
 
 ENTITY = "variable"
 ENTITY_COLLECTION = c.VARIABLE_COLLECTION
@@ -40,7 +40,7 @@ FIELDS_MAP = {
 }
 
 
-vv_group = create_entity_group(
+vv_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -218,7 +218,7 @@ def select_variable_cmd(
 
 
 @click.command("add", help="Add a new variable to the Exordos installation")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -272,7 +272,7 @@ def add_cmd(
         },
     }
     entity = base_client.add_entity(client, ENTITY_COLLECTION, data)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 vv_group.add_command(add_cmd, aliases=["a"])

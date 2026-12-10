@@ -15,7 +15,7 @@
 #    under the License.
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import abc
 import time
 
 import rich_click as click
@@ -23,11 +23,10 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.aliases import ClickAliasedGroup
-from exordos.common.table import fill_table
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
-from exordos.common.table import show_resources
+from exordos.cmd import aliases
+from exordos.common import table
+
+show_data = table.show_data
 
 
 def output_option(f):
@@ -109,18 +108,18 @@ def create_entity_group(
     add_delete_command: bool = True,
     add_clear_command: bool = False,
     parents: list[str] | None = None,
-    post_fetch_handler: Callable[[list[dict], dict], list[dict]] | None = None,
+    post_fetch_handler: abc.Callable[[list[dict], dict], list[dict]] | None = None,
     extra_options: list[click.Option] | None = None,
     lookup_field: str | None = None,
     no_auth: bool = False,
     add_tags_command: bool = False,
-) -> ClickAliasedGroup:
+) -> aliases.ClickAliasedGroup:
     """Create a universal click group for entity management."""
     entity_plural = entity_plural or f"{entity_name}s"
 
     @click.group(
         group_name or entity_plural,
-        cls=ClickAliasedGroup,
+        cls=aliases.ClickAliasedGroup,
         help=f"Manage {entity_plural} in the Exordos installation",
     )
     @click.pass_context
@@ -198,7 +197,7 @@ def create_entity_group(
                         if post_fetch_handler:
                             entities = post_fetch_handler(entities, kwargs)
                         live.update(
-                            fill_table(entities, fields_map, fields), refresh=True
+                            table.fill_table(entities, fields_map, fields), refresh=True
                         )
                         time.sleep(interval)
             else:
@@ -209,7 +208,7 @@ def create_entity_group(
                 )
                 if post_fetch_handler:
                     entities = post_fetch_handler(entities, kwargs)
-                show_resources(entities, fields_map, output, fields)
+                table.show_resources(entities, fields_map, output, fields)
 
         if extra_options:
             list_cmd.params.extend(extra_options)
@@ -254,10 +253,10 @@ def create_entity_group(
                         f"Multiple {entity_plural} with {lookup_field} {uuid} found"
                     )
                 for entity in entities:
-                    show_resource(entity, output)
+                    table.show_resource(entity, output)
             else:
                 data = base_client.get_entity(client, url, uuid)
-                show_resource(data, output)
+                table.show_resource(data, output)
 
         entity_group.add_command(show_cmd, aliases=["get", "g"])
 

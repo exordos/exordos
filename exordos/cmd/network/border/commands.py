@@ -21,10 +21,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
 
 # ---------------------------------------------------------------------------
 # border
@@ -42,7 +40,7 @@ BORDER_FIELDS = {
     "IPs": "ipsv4",
 }
 
-borders_group = create_entity_group("border", c.BORDER_COLLECTION, BORDER_FIELDS)
+borders_group = base.create_entity_group("border", c.BORDER_COLLECTION, BORDER_FIELDS)
 
 
 def _parse_snat(spec: str) -> dict:
@@ -93,7 +91,7 @@ def _parse_forward(spec: str) -> dict:
 
 
 @borders_group.command("add", help="Add a new border (NAT gateway)")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the border")
 @click.option("-n", "--name", type=str, default="border", help="Name of the border")
@@ -176,14 +174,14 @@ def border_add_cmd(
     }
     if node:
         data["node"] = str(node)
-    show_resource(
+    table.show_resource(
         base_client.add_entity(client, c.BORDER_COLLECTION, data), output=output
     )
 
 
 def _update_rules(ctx: click.Context, border: str, field: str, rules: list) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
-    show_data(
+    table.show_data(
         base_client.update_entity(client, c.BORDER_COLLECTION, border, {field: rules})
     )
 

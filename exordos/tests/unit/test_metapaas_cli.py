@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import typing as tp
 
-from click.testing import CliRunner
+from click import testing
 import rich_click as click
 
 from exordos.cmd import metapaas
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 
 def _invoke(endpoint: str, *args: str) -> dict[str, tp.Any]:
@@ -34,10 +34,10 @@ def _invoke(endpoint: str, *args: str) -> dict[str, tp.Any]:
 
     metapaas.metapaas_group.add_command(noop_cmd)
     try:
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             metapaas.metapaas_group,
             [*args, "noop"],
-            obj=ContextObject(
+            obj=cmd_context.ContextObject(
                 auth_data=auth_data,
                 cfg_path=None,
                 developer_key_path=None,

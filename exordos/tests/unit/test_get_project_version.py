@@ -16,17 +16,17 @@
 
 import os
 import tempfile
-from unittest.mock import patch
+from unittest import mock
 
-from git import Repo
+import git
 import pytest
 
-from exordos.common.version import get_project_version
+from exordos.common import version as common_version
 
 
 def test_version_with_tag():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
@@ -36,13 +36,13 @@ def test_version_with_tag():
 
         repo.head.commit = commit
 
-        version = get_project_version(tmpdir)
+        version = common_version.get_project_version(tmpdir)
         assert version == "1.2.3"
 
 
 def test_version_multiple_tags_on_head_picks_highest_semver():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
@@ -55,13 +55,13 @@ def test_version_multiple_tags_on_head_picks_highest_semver():
 
         repo.head.commit = commit
 
-        version = get_project_version(tmpdir)
+        version = common_version.get_project_version(tmpdir)
         assert version == "0.1.0"
 
 
 def test_version_without_tag():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
@@ -74,21 +74,21 @@ def test_version_without_tag():
         repo.index.add([os.path.join(tmpdir, "test2.txt")])
         repo.index.commit("Second commit")
 
-        version = get_project_version(tmpdir)
+        version = common_version.get_project_version(tmpdir)
 
         assert version.startswith("1.2.3-rc")
 
 
 def test_version_empty_repo():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
         repo.index.commit("Initial commit")
         hexsha = repo.active_branch.commit.hexsha
 
-        version = get_project_version(tmpdir)
+        version = common_version.get_project_version(tmpdir)
 
         assert version.startswith("0.0.1")
         assert version.endswith(f".{hexsha[:8]}")
@@ -96,7 +96,7 @@ def test_version_empty_repo():
 
 def test_rc_branch():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
@@ -104,16 +104,18 @@ def test_rc_branch():
 
         repo.head.commit = commit
 
-        with patch("git.Repo.active_branch") as mock_branch:
+        with mock.patch("git.Repo.active_branch") as mock_branch:
             mock_branch.name = "release-candidate"
 
-            version = get_project_version(tmpdir, rc_branches=["release-candidate"])
+            version = common_version.get_project_version(
+                tmpdir, rc_branches=["release-candidate"]
+            )
             assert version.startswith("0.0.1-rc")
 
 
 def test_tag_name_invalid():
     with tempfile.TemporaryDirectory() as tmpdir:
-        repo = Repo.init(tmpdir)
+        repo = git.Repo.init(tmpdir)
         with open(os.path.join(tmpdir, "test.txt"), "w") as f:
             f.write("test")
         repo.index.add([os.path.join(tmpdir, "test.txt")])
@@ -123,16 +125,16 @@ def test_tag_name_invalid():
 
         repo.head.commit = commit
 
-        version = get_project_version(tmpdir)
+        version = common_version.get_project_version(tmpdir)
         assert version == "invalid"
 
 
 def test_path_not_exists():
     with pytest.raises(FileNotFoundError, match="File .* not found"):
-        get_project_version("/non/existent/path")
+        common_version.get_project_version("/non/existent/path")
 
 
 def test_path_not_directory():
     with tempfile.NamedTemporaryFile() as tmpfile:
         with pytest.raises(ValueError, match="Path .* is not a directory"):
-            get_project_version(tmpfile.name)
+            common_version.get_project_version(tmpfile.name)

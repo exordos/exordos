@@ -24,11 +24,9 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import base
 from exordos.cmd.compute import common as compute_common
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.common import table
 
 ENTITY = "node"
 ENTITY_COLLECTION = c.NODE_COLLECTION
@@ -44,7 +42,7 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-cn_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP, "cn")
+cn_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP, "cn")
 
 
 def _validate_hostname(hostname: str) -> None:
@@ -168,7 +166,7 @@ def add_cmd(
         data["hostname"] = hostname
     entity = base_client.add_entity(client, ENTITY_COLLECTION, data)
     if not wait:
-        show_resource(entity, output=output)
+        table.show_resource(entity, output=output)
         return
     while entity["status"] != "ACTIVE":
         click.echo(
@@ -177,11 +175,11 @@ def add_cmd(
         )
         time.sleep(2)
         entity = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @click.command("update", help="Update an existing node")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -308,7 +306,7 @@ def update_cmd(
         client, ENTITY_COLLECTION, uuid_or_name, update_data
     )
     if not wait:
-        show_resource(entity, output=output)
+        table.show_resource(entity, output=output)
         return
     while entity["status"] != "ACTIVE":
         click.echo(
@@ -317,11 +315,11 @@ def update_cmd(
         )
         time.sleep(2)
         entity = base_client.get_entity(client, ENTITY_COLLECTION, uuid_or_name)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @cn_group.command("add-or-update", help="Add a new node or update an existing one")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -462,7 +460,7 @@ def add_or_update_node_cmd(
         data["hostname"] = hostname
     entity = base_client.update_entity(client, ENTITY_COLLECTION, uuid, data)
     if not wait:
-        show_resource(entity, output=output)
+        table.show_resource(entity, output=output)
         return None
     while entity["status"] != "ACTIVE":
         click.echo(
@@ -471,7 +469,7 @@ def add_or_update_node_cmd(
         )
         time.sleep(2)
         entity = client.get(c.NODE_COLLECTION, uuid=uuid)
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
     return None
 
 
@@ -493,13 +491,15 @@ def add_or_update_node_cmd(
 def info_cmd(ctx: click.Context, node: str, output: str) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     entity = base_client.get_entity(client, ENTITY_COLLECTION, node)
-    show_data(entity, output=output)
+    table.show_data(entity, output=output)
     details = base_client.action_entity(
         client, ENTITY_COLLECTION, "details", entity["uuid"], invoke=False
     )
     # The details action returns the hypervisor UUID, or None if not placed yet
     if details.get("hypervisor"):
-        show_data({"uuid": details["hypervisor"]}, output=output, msg="Hypervisor")
+        table.show_data(
+            {"uuid": details["hypervisor"]}, output=output, msg="Hypervisor"
+        )
 
 
 cn_group.add_command(add_cmd, aliases=["a"])

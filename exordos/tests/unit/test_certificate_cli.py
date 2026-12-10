@@ -14,21 +14,20 @@
 from __future__ import annotations
 
 import typing as tp
-from unittest.mock import MagicMock
-from unittest.mock import patch
+from unittest import mock
 import uuid as sys_uuid
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.cmd.secret.certificate import commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 PROJECT_ID = "12345678-c625-4fee-81d5-f691897b8142"
 
 
-def _invoke(cmd: tp.Any, *args: str) -> tuple[tp.Any, MagicMock, MagicMock]:
-    ctx_obj = ContextObject(
+def _invoke(cmd: tp.Any, *args: str) -> tuple[tp.Any, mock.MagicMock, mock.MagicMock]:
+    ctx_obj = cmd_context.ContextObject(
         auth_data={"endpoint": "http://localhost"},
         cfg_path=None,
         developer_key_path=None,
@@ -36,12 +35,12 @@ def _invoke(cmd: tp.Any, *args: str) -> tuple[tp.Any, MagicMock, MagicMock]:
         need_update=None,
     )
     with (
-        patch.object(commands.base_client, "get_user_api_client"),
-        patch.object(commands.base_client, "add_entity") as add_mock,
-        patch.object(commands.base_client, "update_entity") as update_mock,
-        patch.object(commands, "show_resource"),
+        mock.patch.object(commands.base_client, "get_user_api_client"),
+        mock.patch.object(commands.base_client, "add_entity") as add_mock,
+        mock.patch.object(commands.base_client, "update_entity") as update_mock,
+        mock.patch.object(commands, "show_resource"),
     ):
-        result = CliRunner().invoke(cmd, list(args), obj=ctx_obj)
+        result = testing.CliRunner().invoke(cmd, list(args), obj=ctx_obj)
     return result, add_mock, update_mock
 
 

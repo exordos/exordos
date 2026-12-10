@@ -192,7 +192,7 @@ def test_download_inventory_reports_missing_repository_file(tmp_path, category):
 def test_bootstrap_passes_hypervisor_fields_to_spec(placement):
     import dataclasses
 
-    from click.testing import CliRunner
+    from click import testing
 
     from exordos.stand import models
 
@@ -229,7 +229,7 @@ def test_bootstrap_passes_hypervisor_fields_to_spec(placement):
         mock.patch.object(commands.hv_commands, "generate_node_private_key_base64"),
         mock.patch.object(commands.stand_models, "Hypervisor", side_effect=capture),
     ):
-        result = CliRunner().invoke(commands.bootstrap_cmd, args)
+        result = testing.CliRunner().invoke(commands.bootstrap_cmd, args)
 
     assert isinstance(result.exception, RuntimeError), result.output
     assert str(result.exception) == "stop before provisioning"
@@ -240,9 +240,9 @@ def test_bootstrap_passes_hypervisor_fields_to_spec(placement):
 
 @pytest.mark.parametrize("option", ["--hyper-cores-ratio", "--hyper-ram-ratio"])
 def test_bootstrap_rejects_negative_hypervisor_ratios(option):
-    from click.testing import CliRunner
+    from click import testing
 
-    result = CliRunner().invoke(commands.bootstrap_cmd, [option, "-1"])
+    result = testing.CliRunner().invoke(commands.bootstrap_cmd, [option, "-1"])
     assert result.exit_code == 2
     assert option in result.output
     assert "not in the range" in result.output

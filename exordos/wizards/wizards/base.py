@@ -106,10 +106,10 @@ class AbstractWizard(abc.ABC):
     ) -> tp.Any:
         """Play a single action."""
 
-    def welcome(self, scenario: scenarios.Scenario) -> None:
+    def welcome(self, scenario: scenarios.Scenario) -> None:  # noqa: B027
         """Display a welcome message."""
         pass
 
-    def summary(self, scenario: scenarios.Scenario) -> None:
+    def summary(self, scenario: scenarios.Scenario) -> None:  # noqa: B027
         """Display a summary message."""
         pass

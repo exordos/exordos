@@ -34,7 +34,9 @@ from exordos.repo import local_server
 from exordos.repo import utils as repo_utils
 
 if tp.TYPE_CHECKING:
-    from exordos.common.cmd_context import ContextObject
+    from exordos.common import cmd_context
+
+    ContextObject = cmd_context.ContextObject
 
 DEFAULT_REPO_NAME = "exordos-dev-repo"
 DEFAULT_PRIORITY = 4096

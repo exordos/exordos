@@ -23,12 +23,10 @@ import yaml
 
 from exordos.clients import base_client
 from exordos.clients import repo as repo_lib
-from exordos.cmd.base import create_entity_group
-from exordos.common.table import get_table
-from exordos.common.table import print_table
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table as common_table
 import exordos.constants as c
-from exordos.spec.schema import validate_manifest
+from exordos.spec import schema
 
 ENTITY = "manifest"
 ENTITY_COLLECTION = c.MANIFEST_COLLECTION
@@ -39,7 +37,7 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-manifests_group = create_entity_group(
+manifests_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -66,7 +64,7 @@ def show_cmd(ctx: click.Context, uuid: str, output: str) -> None:
     """Show manifest general information"""
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
-    show_resource(data, output)
+    common_table.show_resource(data, output)
     if output.lower() == "json":
         return
 
@@ -86,7 +84,7 @@ def show_cmd(ctx: click.Context, uuid: str, output: str) -> None:
     resources = base_client.list_entities(
         client, f"{c.ELEMENT_COLLECTION}{data['uuid']}/resources/"
     )
-    table = get_table(
+    table = common_table.get_table(
         "UUID", "Name", "Kind", "Full hash", "Status", "Created at", "Updated at"
     )
 
@@ -101,7 +99,7 @@ def show_cmd(ctx: click.Context, uuid: str, output: str) -> None:
             resource["updated_at"],
         )
 
-    print_table(table, msg="Resources:")
+    common_table.print_table(table, msg="Resources:")
 
 
 @manifests_group.command("validate", help=f"Validate {ENTITY}")
@@ -119,7 +117,7 @@ def validate_cmd(repository: str, path_or_name: str) -> None:
             manifest_data = yaml.safe_load(f)
     else:
         manifest_data = repo_lib.Repository(repository).get_manifest(path_or_name)
-    validate_manifest(manifest_data, repository)
+    schema.validate_manifest(manifest_data, repository)
     name = f"{manifest_data['name']} ({manifest_data['version']})"
     click.echo(f"Manifest {click.style(name, fg='green')} validated successfully")
 

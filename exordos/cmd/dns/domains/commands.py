@@ -21,14 +21,10 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
-from exordos.common.table import fill_table
-from exordos.common.table import print_table
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.cmd import base
+from exordos.common import table
+
+show_resource = table.show_resource
 
 ENTITY = "domain"
 ENTITY_COLLECTION = c.DOMAIN_COLLECTION
@@ -39,7 +35,7 @@ FIELDS_MAP = {
 }
 
 
-domains_group = create_entity_group(
+domains_group = base.create_entity_group(
     ENTITY, ENTITY_COLLECTION, FIELDS_MAP, add_tags_command=True
 )
 
@@ -57,19 +53,19 @@ domains_group = create_entity_group(
 def info_cmd(ctx: click.Context, uuid: str, output: str) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     domain = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
-    show_data(domain, output)
+    table.show_data(domain, output)
 
     records = base_client.list_entities(
         client, c.RECORD_COLLECTION.format(domain_uuid=domain["uuid"])
     )
     if records:
-        from exordos.cmd.dns.records.commands import FIELDS_MAP as RECORDS_FIELDS_MAP
+        from exordos.cmd.dns.records import commands
 
-        print_table(fill_table(records, RECORDS_FIELDS_MAP), output)
+        table.print_table(table.fill_table(records, commands.FIELDS_MAP), output)
 
 
 @click.command("add", help=f"Add a new {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option(
     "-u",
@@ -99,7 +95,7 @@ def info_cmd(ctx: click.Context, uuid: str, output: str) -> None:
     is_flag=True,
     help=f"Sync the {ENTITY} to the ecosystem",
 )
-@tag_options()
+@base.tag_options()
 def add_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID | None,
@@ -109,7 +105,7 @@ def add_cmd(
     tags: tuple[str, ...] = (),
     output: str = "table",
 ) -> None:
-    tag_data = tags_payload(tags)
+    tag_data = base.tags_payload(tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     if uuid is None:
         uuid = sys_uuid.uuid4()
@@ -125,7 +121,7 @@ def add_cmd(
 
 
 @click.command("update", help=f"Update {ENTITY}")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument(
     "uuid",
@@ -146,7 +142,7 @@ def add_cmd(
     is_flag=True,
     help=f"Sync the {ENTITY} to the ecosystem",
 )
-@tag_options(update=True)
+@base.tag_options(update=True)
 def update_cmd(
     ctx: click.Context,
     uuid: sys_uuid.UUID,
@@ -156,7 +152,7 @@ def update_cmd(
     clear_tags: bool = False,
     output: str = "table",
 ) -> None:
-    tag_data = tags_payload(tags, clear_tags)
+    tag_data = base.tags_payload(tags, clear_tags)
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = {}
     if name is not None:

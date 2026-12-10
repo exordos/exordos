@@ -15,16 +15,19 @@
 #    under the License.
 from __future__ import annotations
 
-from urllib.parse import urljoin
+from urllib import parse
 
 import rich_click as click
 
 from exordos import utils
-from exordos.cmd.aliases import ClickAliasedGroup
+from exordos.cmd import aliases
 from exordos.cmd.dbaas.databases import commands as databases_commands
 from exordos.cmd.dbaas.instances import commands as instances_commands
 from exordos.cmd.dbaas.users import commands as users_commands
 from exordos.cmd.dbaas.versions import commands as versions_commands
+
+urljoin = parse.urljoin
+ClickAliasedGroup = aliases.ClickAliasedGroup
 
 DBAAS_URL_PART = "/api/dbaas"
 

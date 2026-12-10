@@ -16,7 +16,7 @@
 
 import os
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 import yaml
 
@@ -25,7 +25,7 @@ from exordos import utils
 
 @pytest.fixture(scope="session")
 def cli_runner():
-    return CliRunner()
+    return testing.CliRunner()
 
 
 @pytest.fixture(scope="session")

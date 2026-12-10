@@ -17,13 +17,12 @@ import json
 import pathlib
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 import rich_click as click
 
 from exordos import constants as c
 from exordos.cmd.stand import commands
-from exordos.cmd.stand.commands import _load_realm_spec
 
 
 def _valid_spec() -> dict:
@@ -49,7 +48,7 @@ class TestLoadRealmSpec:
         path = tmp_path / "realm_spec.json"
         path.write_text(json.dumps(_valid_spec()))
 
-        spec = _load_realm_spec(str(path))
+        spec = commands._load_realm_spec(str(path))
 
         assert spec["realm_uuid"] == "c0ffee00-0000-4000-8000-000000000000"
         assert spec["realm_secret"] == "b" * 128
@@ -74,7 +73,7 @@ class TestLoadRealmSpec:
         path.write_text(json.dumps(spec))
 
         with pytest.raises(click.UsageError, match=missing_key):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
     def test_unsupported_version(self, tmp_path) -> None:
         spec = _valid_spec()
@@ -83,7 +82,7 @@ class TestLoadRealmSpec:
         path.write_text(json.dumps(spec))
 
         with pytest.raises(click.UsageError, match="version"):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
     def test_empty_realm_tokens_allowed(self, tmp_path) -> None:
         # An empty realm_tokens object is valid (only presence is required).
@@ -92,7 +91,7 @@ class TestLoadRealmSpec:
         path = tmp_path / "realm_spec.json"
         path.write_text(json.dumps(spec))
 
-        assert _load_realm_spec(str(path))["realm_tokens"] == {}
+        assert commands._load_realm_spec(str(path))["realm_tokens"] == {}
 
     def test_empty_string_key_rejected(self, tmp_path) -> None:
         spec = _valid_spec()
@@ -101,27 +100,27 @@ class TestLoadRealmSpec:
         path.write_text(json.dumps(spec))
 
         with pytest.raises(click.UsageError, match="admin_password"):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
     def test_not_a_json_object(self, tmp_path) -> None:
         path = tmp_path / "realm_spec.json"
         path.write_text(json.dumps(["not", "an", "object"]))
 
         with pytest.raises(click.UsageError, match="must be a JSON object"):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
     def test_invalid_json(self, tmp_path) -> None:
         path = tmp_path / "realm_spec.json"
         path.write_text("{not valid json")
 
         with pytest.raises(click.UsageError, match="not a valid JSON"):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
     def test_unreadable_file(self, tmp_path) -> None:
         path = tmp_path / "does_not_exist.json"
 
         with pytest.raises(click.ClickException, match="Failed to read"):
-            _load_realm_spec(str(path))
+            commands._load_realm_spec(str(path))
 
 
 @pytest.mark.parametrize("elements", [None, "app", [1], [""], ["  "]])
@@ -132,7 +131,7 @@ def test_load_realm_spec_rejects_invalid_elements(
     path = tmp_path / "realm_spec.json"
     path.write_text(json.dumps(spec))
     with pytest.raises(click.UsageError, match="elements"):
-        _load_realm_spec(str(path))
+        commands._load_realm_spec(str(path))
 
 
 @pytest.mark.parametrize(
@@ -207,7 +206,7 @@ def test_bootstrap_uses_realm_spec_elements_unless_cli_overrides(
         mock.patch.object(commands, "_bootstrap_core", return_value=None) as bootstrap,
         mock.patch.object(commands, "_print_bootstrap_summary"),
     ):
-        result = CliRunner().invoke(commands.bootstrap_cmd, args)
+        result = testing.CliRunner().invoke(commands.bootstrap_cmd, args)
     assert result.exit_code == 0, result.output
     assert bootstrap.call_args.kwargs["elements"] == expected
     assert bootstrap.call_args.kwargs["repository"] == expected_repositories
@@ -256,7 +255,7 @@ def test_bootstrap_preserves_full_realm_repository_definition(
         mock.patch.object(commands, "_bootstrap_core") as bootstrap,
         mock.patch.object(commands, "_print_bootstrap_summary"),
     ):
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             commands.bootstrap_cmd,
             [
                 "--inventory",
@@ -284,7 +283,7 @@ def test_load_realm_spec_rejects_invalid_repository_list(tmp_path, repositories)
     path = tmp_path / "realm_spec.json"
     path.write_text(json.dumps(_valid_spec() | {"repository": repositories}))
     with pytest.raises(click.UsageError, match="repository"):
-        _load_realm_spec(str(path))
+        commands._load_realm_spec(str(path))
 
 
 def test_config_drive_preserves_repository_definition(tmp_path):
@@ -399,7 +398,7 @@ def test_bootstrap_uses_realm_spec_hypervisor_unless_cli_overrides(tmp_path, ove
         mock.patch.object(commands, "_bootstrap_core", return_value=None) as bootstrap,
         mock.patch.object(commands, "_print_bootstrap_summary"),
     ):
-        result = CliRunner().invoke(commands.bootstrap_cmd, args)
+        result = testing.CliRunner().invoke(commands.bootstrap_cmd, args)
     assert result.exit_code == 0, result.output
     host = bootstrap.call_args.kwargs["hypervisors"][0]
     expected = (
@@ -436,4 +435,4 @@ def test_load_realm_spec_rejects_invalid_hypervisor(tmp_path, hypervisor):
     path = tmp_path / "realm_spec.json"
     path.write_text(json.dumps(_valid_spec() | {"hypervisor": hypervisor}))
     with pytest.raises(click.UsageError):
-        _load_realm_spec(str(path))
+        commands._load_realm_spec(str(path))

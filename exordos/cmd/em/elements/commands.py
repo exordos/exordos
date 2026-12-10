@@ -26,26 +26,26 @@ import uuid as sys_uuid
 
 from bazooka import exceptions as bazooka_exc
 from packaging import version as packaging_version
-from rich.prompt import Confirm
-from rich.text import Text
+from rich import prompt
+from rich import text
 import rich_click as click
 
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import tag_options
-from exordos.cmd.base import tags_payload
+from exordos.cmd import base
 from exordos.common import compute
 from exordos.common import ssh
+from exordos.common import table as common_table
 from exordos.common import version as version_lib
-from exordos.common.table import get_table
-from exordos.common.table import print_table
-from exordos.common.table import show_resource
 import exordos.constants as c
 from exordos.repo import utils as repo_utils
 
+show_resource = common_table.show_resource
+
 if tp.TYPE_CHECKING:
-    from exordos.clients.base import CollectionBaseClient
+    from exordos.clients import base as clients_base
+
+    CollectionBaseClient = clients_base.CollectionBaseClient
 
 
 ENTITY = "element"
@@ -76,7 +76,7 @@ def _sort_elements_by_name(entities: list[dict], kwargs: dict) -> list[dict]:
     return sorted(entities, key=lambda element: element.get("name", ""))
 
 
-ee_group = create_entity_group(
+ee_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -108,7 +108,7 @@ def show_cmd(ctx: click.Context, name: str, output: str) -> None:
     resources = base_client.list_entities(
         client, f"{c.ELEMENT_COLLECTION}{data['uuid']}/resources/"
     )
-    table = get_table("UUID", "Name", "Kind", "Full hash", "Status")
+    table = common_table.get_table("UUID", "Name", "Kind", "Full hash", "Status")
     for resource in resources:
         table.add_row(
             resource["uuid"],
@@ -117,12 +117,12 @@ def show_cmd(ctx: click.Context, name: str, output: str) -> None:
             resource["full_hash"],
             resource["status"],
         )
-    print_table(table, msg="Resources:")
+    common_table.print_table(table, msg="Resources:")
 
     imports = base_client.list_entities(
         client, f"{c.ELEMENT_COLLECTION}{data['uuid']}/imports/"
     )
-    table = get_table("UUID", "Name", "Kind", "Link")
+    table = common_table.get_table("UUID", "Name", "Kind", "Link")
     for resource in imports:
         table.add_row(
             resource["uuid"],
@@ -130,12 +130,12 @@ def show_cmd(ctx: click.Context, name: str, output: str) -> None:
             resource["kind"],
             resource["link"],
         )
-    print_table(table, msg="Imports:")
+    common_table.print_table(table, msg="Imports:")
 
     exports = base_client.list_entities(
         client, f"{c.ELEMENT_COLLECTION}{data['uuid']}/exports/"
     )
-    table = get_table("UUID", "Name", "Kind", "Link")
+    table = common_table.get_table("UUID", "Name", "Kind", "Link")
     for resource in exports:
         table.add_row(
             resource["uuid"],
@@ -143,7 +143,7 @@ def show_cmd(ctx: click.Context, name: str, output: str) -> None:
             resource["kind"],
             resource["link"],
         )
-    print_table(table, msg="Exports:")
+    common_table.print_table(table, msg="Exports:")
 
 
 @ee_group.command("manifest", help="Print the raw element manifest as YAML")
@@ -816,7 +816,7 @@ def _update_element_by_uuid_or_name(
 )
 @click.argument("uuid_or_name_or_path", nargs=-1)
 @click.pass_context
-@tag_options(update=True)
+@base.tag_options(update=True)
 def update_cmd(
     ctx: click.Context,
     dev: bool,
@@ -832,7 +832,7 @@ def update_cmd(
     """Update elements from repository API by UUID, name, or manifest path"""
     import questionary
 
-    tag_data = tags_payload(tags, clear_tags)
+    tag_data = base.tags_payload(tags, clear_tags)
     if tag_data:
         if add_tags:
             raise click.UsageError(
@@ -1099,7 +1099,8 @@ def define(
             tf.seek(0)
 
             line_num = 0
-            for line_num, line in enumerate(tf, 1):
+            for number, line in enumerate(tf, 1):
+                line_num = number
                 if resource_name in line:
                     break
 
@@ -1314,7 +1315,7 @@ def ssh_cmd(
     ssh.wait_for_ssh_keys(client, ssh_keys)
 
     for ip in target["ips"]:
-        if y or Confirm.ask(Text(f"Do you want ssh to {ip}?")):
+        if y or prompt.Confirm.ask(text.Text(f"Do you want ssh to {ip}?")):
             if private_key:
                 click.secho(
                     f"Your private key is {click.style(private_key, fg='green')}"

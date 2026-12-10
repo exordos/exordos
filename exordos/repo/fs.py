@@ -26,7 +26,9 @@ from exordos import constants as c
 from exordos import logger as logger_base
 from exordos.builder import base as builder_base
 from exordos.repo import base
-from exordos.repo.utils import get_published
+from exordos.repo import utils
+
+_DEFAULT_LOGGER = logger_base.ClickLogger()
 
 
 class FSRepoDriver(base.AbstractRepoDriver):
@@ -34,7 +36,7 @@ class FSRepoDriver(base.AbstractRepoDriver):
         self,
         path: str,
         name: str = "fs_repo",
-        logger: logger_base.AbstractLogger = logger_base.ClickLogger(),
+        logger: logger_base.AbstractLogger = _DEFAULT_LOGGER,
     ):
         self._repo_path = path
         self._logger = logger
@@ -130,7 +132,7 @@ class FSRepoDriver(base.AbstractRepoDriver):
                 os.path.basename(artifact) for artifact in getattr(element, category)
             ]
 
-        spec["published"] = get_published()
+        spec["published"] = utils.get_published()
 
         with open(self.elements_inventory_path(element), "w") as f:
             json.dump(spec, f, indent=2)

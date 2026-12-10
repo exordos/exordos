@@ -19,9 +19,9 @@ import subprocess
 import uuid as sys_uuid
 
 import requests
-from rich.console import Console
-from rich.prompt import Confirm
-from rich.text import Text
+from rich import console as rich_console
+from rich import prompt
+from rich import text
 import rich_click as click
 
 from exordos import utils
@@ -56,7 +56,7 @@ import exordos.constants as c
 def openapi_spec(ctx: click.Context, url: str, endpoint: str, path: str) -> None:
     import ruamel.yaml
 
-    from exordos.clients.base_client import get_user_api_client
+    from exordos.clients import base_client
 
     if url:
         response = requests.get(url, timeout=10).json()
@@ -66,7 +66,7 @@ def openapi_spec(ctx: click.Context, url: str, endpoint: str, path: str) -> None
         auth_data = ctx.obj.auth_data
         if endpoint:
             auth_data["endpoint"] = endpoint
-        client = get_user_api_client(auth_data)
+        client = base_client.get_user_api_client(auth_data)
         data = client.filter("specifications/3.0.3")
 
     path = path or os.path.expanduser("~/.openapi.yaml")
@@ -128,10 +128,12 @@ def get_grandparent_process_name() -> str:
 
 @click.command("autocomplete_help", help="Display a autocomplete help")
 def autocomplete_help() -> None:
-    from exordos.utils import PROJECT_PATH
+    from exordos import utils
 
     with open(
-        os.path.join(PROJECT_PATH, "exordos", "autocomplete", "autocomplete_help"),
+        os.path.join(
+            utils.PROJECT_PATH, "exordos", "autocomplete", "autocomplete_help"
+        ),
         "r",
     ) as f:
         autocomplete_data = f.read()
@@ -148,7 +150,7 @@ def autocomplete_help() -> None:
     help="shell kind",
 )
 def autocomplete(shell: str | None) -> None:
-    from exordos.utils import PROJECT_PATH
+    from exordos import utils
 
     if shell is None:
         shell = get_grandparent_process_name()
@@ -165,7 +167,9 @@ def autocomplete(shell: str | None) -> None:
         click.echo(f"autocomplete not supported for this shell {shell}")
         return
     with open(
-        os.path.join(PROJECT_PATH, c.PKG_NAME, "autocomplete", project_complete_path),
+        os.path.join(
+            utils.PROJECT_PATH, c.PKG_NAME, "autocomplete", project_complete_path
+        ),
         "r",
     ) as f:
         autocomplete_data = f.read()
@@ -173,7 +177,7 @@ def autocomplete(shell: str | None) -> None:
     with open(os.path.expanduser(f"{c.CONFIG_DIR}/.{project_complete_path}"), "w") as f:
         f.write(autocomplete_data)
     with open(
-        os.path.join(PROJECT_PATH, c.PKG_NAME, "autocomplete", rc_complete_path),
+        os.path.join(utils.PROJECT_PATH, c.PKG_NAME, "autocomplete", rc_complete_path),
         "r",
     ) as f:
         rc_data = f.read()
@@ -256,7 +260,9 @@ def sync(
 
             for target in targets:
                 for ip in target["ips"]:
-                    if y or Confirm.ask(Text(f"Do you want to deploy code to {ip}?")):
+                    if y or prompt.Confirm.ask(
+                        text.Text(f"Do you want to deploy code to {ip}?")
+                    ):
                         dest = f"{user or c.BOOTSTRAP_USER}@{ip}:{target_dir}"
                         cmd = [
                             "rsync",
@@ -334,10 +340,10 @@ Use `exordos --help` to see all available commands.
 
 @click.command("introduction", help="Display introduction guide")
 def introduction() -> None:
-    console = Console()
-    from rich.markdown import Markdown
+    console = rich_console.Console()
+    from rich import markdown
 
-    md = Markdown(INTRODUCTION_TEXT)
+    md = markdown.Markdown(INTRODUCTION_TEXT)
     console.print(md)
 
 

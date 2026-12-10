@@ -19,8 +19,8 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.common.table import show_data
+from exordos.cmd import base
+from exordos.common import table
 
 ENTITY = "resource"
 ENTITY_COLLECTION = c.RESOURCE_COLLECTION
@@ -36,7 +36,7 @@ FIELDS_MAP = {
 }
 
 
-resources_group = create_entity_group(
+resources_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -67,24 +67,24 @@ def info_cmd(
 ) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     resource = base_client.get_entity(client, ENTITY_COLLECTION, uuid)
-    show_data(resource, output, "Resource")
+    table.show_data(resource, output, "Resource")
 
     targets = base_client.list_entities(client, c.TARGET_RESOURCE_COLLECTION, uuid=uuid)
     actuals = base_client.list_entities(client, c.ACTUAL_RESOURCE_COLLECTION, uuid=uuid)
     actuals_by_key = {(actual["uuid"], actual["kind"]): actual for actual in actuals}
 
     for target in targets:
-        show_data(target, output, "Target resource")
+        table.show_data(target, output, "Target resource")
         actual = actuals_by_key.pop((target["uuid"], target["kind"]), None)
         if actual is None:
             click.secho("Actual resource is missing", fg="red")
             continue
-        show_data(actual, output, "Actual resource")
+        table.show_data(actual, output, "Actual resource")
         if target["hash"] != actual["hash"]:
             click.secho(
                 "Target resource and actual resource hashes are different", fg="red"
             )
 
     for actual in actuals_by_key.values():
-        show_data(actual, output, "Actual resource")
+        table.show_data(actual, output, "Actual resource")
         click.secho("Target resource is missing", fg="red")
