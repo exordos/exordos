@@ -6944,6 +6944,15 @@
 </code></pre></div>
 <h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">#</a></h2>
 <ul>
+<li><code>dev</code>:<ul>
+<li>Type: boolean</li>
+<li>Default: <code>false</code></li>
+<li>Usage: <code>--dev</code></li>
+</ul>
+</li>
+</ul>
+<p>Install the latest development/prerelease version</p>
+<ul>
 <li><code>version</code>:<ul>
 <li>Type: text</li>
 <li>Default: <code>sentinel.unset</code></li>
@@ -7007,6 +7016,7 @@
 <span class="go"> Name globs support *, ?, and [abc] and match case-sensitively. Quote patterns to prevent shell expansion: exordos ee install 'ecosystem_ui_*'. Each matching name is installed once, using the usual version selection. An unmatched pattern is an error.</span>
 
 <span class="go">╭─ Options ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
+<span class="go">│ --dev                    Install the latest development/prerelease version                                                                                                                                                                                                                               │</span>
 <span class="go">│ --version     -v  TEXT   Version to use for all elements specified by name                                                                                                                                                                                                                               │</span>
 <span class="go">│ --project-id  -p  UUID   Project UUID, required only if the upload repository doesn't exist yet                                                                                                                                                                                                          │</span>
 <span class="go">│ --timeout         FLOAT  Seconds to wait for repository upload and element sync to complete [default: 600.0]                                                                                                                                                                                             │</span>
