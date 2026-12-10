@@ -210,8 +210,8 @@ def test_install_cmd_accepts_names_uuid_and_manifest_in_order(tmp_path) -> None:
         mock.call(client, "e2"),
     ]
     assert select.call_args_list == [
-        mock.call(client, "empty", "1.0.0"),
-        mock.call(client, "dependent", "1.0.0"),
+        mock.call(client, "empty", "1.0.0", dev=False),
+        mock.call(client, "dependent", "1.0.0", dev=False),
     ]
     upload.assert_called_once()
     assert result.output.count("was installed successfully") == 4
@@ -281,12 +281,58 @@ def test_install_cmd_expands_name_globs(pattern) -> None:
     assert result.exit_code == 0, result.output
     listing.assert_called_once()
     assert select.call_args_list == [
-        mock.call(get_client.return_value, name, "1.0.0")
+        mock.call(get_client.return_value, name, "1.0.0", dev=False)
         for name in ("ecosystem_ui_a", "ecosystem_ui_b")
     ]
     assert install.call_args_list == [
         mock.call(get_client.return_value, uuid) for uuid in ("a", "b")
     ]
+
+
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        (["--dev", "empty"], "dev_new"),
+        (["empty"], "stable"),
+    ],
+)
+def test_install_cmd_selects_release_channel(args, expected) -> None:
+    candidates = [
+        {**EMPTY, "uuid": "stable", "version": "2.0.0"},
+        {**EMPTY, "uuid": "dev_old", "version": "1.0.0-dev+20260101.abc"},
+        {**EMPTY, "uuid": "dev_new", "version": "1.0.0-dev+20260201.def"},
+    ]
+    with (
+        mock.patch.object(commands.base_client, "get_user_api_client") as get_client,
+        mock.patch.object(
+            commands.base_client, "list_entities", return_value=candidates
+        ),
+        mock.patch.object(commands.repo_utils, "install_element") as install,
+    ):
+        result = CliRunner().invoke(
+            commands.install_cmd, args, obj=SimpleNamespace(auth_data={})
+        )
+    assert result.exit_code == 0, result.output
+    install.assert_called_once_with(get_client.return_value, expected)
+    assert "was installed successfully" in result.output
+
+
+def test_install_cmd_dev_rejects_explicit_version() -> None:
+    with mock.patch.object(commands.base_client, "get_user_api_client") as get_client:
+        result = CliRunner().invoke(
+            commands.install_cmd, ["--dev", "--version", "1.0.0", "empty"]
+        )
+    assert result.exit_code == 2
+    assert "--dev and --version cannot be used together" in result.output
+    get_client.assert_not_called()
+
+
+def test_install_cmd_dev_rejects_manifest_path(tmp_path) -> None:
+    manifest = tmp_path / "element.yaml"
+    manifest.write_text("name: empty\nversion: 1.0.0\n")
+    result = CliRunner().invoke(commands.install_cmd, ["--dev", str(manifest)])
+    assert result.exit_code == 2
+    assert "--dev cannot be used with manifest paths" in result.output
 
 
 def test_update_cmd_glob_only_updates_installed_elements() -> None:

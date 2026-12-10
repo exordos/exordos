@@ -516,6 +516,11 @@ def _expand_element_targets(
     "An unmatched pattern is an error.",
 )
 @click.option(
+    "--dev",
+    is_flag=True,
+    help="Install the latest development/prerelease version",
+)
+@click.option(
     "-v",
     "--version",
     type=str,
@@ -546,6 +551,7 @@ def _expand_element_targets(
 @click.pass_context
 def install_cmd(
     ctx: click.Context,
+    dev: bool,
     version: str | None,
     project_id: sys_uuid.UUID,
     timeout: float,
@@ -553,6 +559,11 @@ def install_cmd(
     add_tags: tuple[str, ...] = (),
 ) -> None:
     """Install elements from repository API by UUID, name, or manifest path."""
+    if dev and version is not None:
+        raise click.UsageError("--dev and --version cannot be used together")
+    if dev and any(os.path.isfile(target) for target in uuid_or_name_or_path):
+        raise click.UsageError("--dev cannot be used with manifest paths")
+
     client = base_client.get_user_api_client(ctx.obj.auth_data)
 
     install_options = {"add_tags": list(add_tags)} if add_tags else {}
@@ -611,7 +622,7 @@ def install_cmd(
         if not name_only and utils.is_valid_uuid(target):
             element = client.get(c.REPOSITORY_ELEMENT_COLLECTION, uuid=target)
         else:
-            element = _select_element_by_name(client, target, version)
+            element = _select_element_by_name(client, target, version, dev=dev)
 
         element_uuid = element["uuid"]
         try:
