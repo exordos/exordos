@@ -82,6 +82,11 @@ bin = [
     "pyinstaller",
 ]
 
+[dependency-groups]
+lint = [
+    "exordos-python-lint>=0.1.0,<0.2.0",  # Apache-2.0
+]
+
 [tool.ruff]
 exclude = [
     ".bzr",
@@ -119,16 +124,18 @@ line-length = 88
 indent-width = 4
 # Assume Python 3.12
 target-version = "py312"
-[lint]
+[tool.ruff.lint]
 # Enable Pyflakes (`F`) and a subset of the pycodestyle (`E`)  codes by default.
 select = ["E4", "E7", "E9", "F"]
-ignore = []
+extend-select = ["B", "I", "PLE", "PT011", "RUF100"]
+# Allow Python's implicit exception chaining inside except blocks.
+ignore = ["B904"]
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
 unfixable = []
 # Allow unused variables when underscore-prefixed.
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
-[format]
+[tool.ruff.format]
 # Like Black, use double quotes for strings.
 quote-style = "double"
 # Like Black, indent with spaces, rather than tabs.
@@ -176,6 +183,9 @@ realm = "exordos.repo.realm:RealmRepoDriver"
 
 [tool.uv]
 package = true
+
+[tool.uv.sources]
+exordos-python-lint = { git = "https://github.com/exordos/exordos_ci", rev = "5d0a26abee8ade9f73e1995cfb6604ea7c8ec86e" }
 
 [tool.mypy]
 exclude = [
