@@ -8,7 +8,7 @@ exordos storages clusters add --type rawstor --name storage1 --host 10.100.0.2
 
 The core agent starts a separate `rawstor-mds@UUID.service` with its own
 persistent SQLite index and topology. The agent uses the package's template
-and writes `/etc/rawstor/mds/UUID.conf` and `UUID.topology`; new databases live
+and writes `/etc/rawstor/mds/UUID.conf`; new databases live
 under `/var/lib/rawstor/mds/UUID/`. The first MDS defaults to port 7776.
 For subsequent clusters specify `--port` or enter an unused port when prompted.
 The cluster endpoint is `mds://<core-ip>:<port>/`.
@@ -79,8 +79,8 @@ registered name; use its UUID to avoid ambiguity.
 The agent receives the desired resource through reconciliation, writes
 `/etc/rawstor/ost/UUID.conf` and starts the package's `rawstor-ost@UUID.service`
 template. A ZFS location must already exist; for a file location the agent
-creates the backing directory. Only after the OST answers at its advertised
-endpoint does core add it to the MDS topology and reload MDS.
+creates the backing directory. The OST registers itself with MDS and renews
+its registration on each heartbeat.
 
 For a native ZFS backing store, specify `--location zfs://POOL/DATASET`.
 Provision the zpool separately using explicitly selected storage disks, then
@@ -145,10 +145,9 @@ MDS endpoints cannot change after registration. Cluster deletion automatically
 removes its empty nodes and pools; deletion is blocked while the cluster has managed
 or pending disks, or the OST contains unmanaged objects. Pool removal is
 blocked while disks still reference it. Unregistering a cluster retains
-its database and data. Node deletion first removes the OST from MDS topology;
-after the MDS agent successfully requests reload and reports the desired state,
-the host agent stops the OST and removes its config/drop-in. Reload is asynchronous;
-Exordos trusts the generated topology and does not parse journal messages.
+its database and data. When deleting a node, the host agent stops the OST and
+removes its configuration. The OST notifies MDS on graceful shutdown. If the
+OST goes offline unexpectedly, its registration expires after missed heartbeats.
 Backing directories and their data remain. A deleting cluster stays in `DELETING`
 until the agents acknowledge stopping every OST; then its MDS is stopped through
 reconciliation. New disks, nodes and pools cannot be added while it is deleting.
@@ -202,15 +201,15 @@ The guest must expand its partitions and filesystem separately.
 
 ## RawStor version
 
-The default Debian packages and Python binding are version `0.3.7`, from
-[RawStor v0.3.7](https://github.com/rawstor/librawstor/releases/tag/v0.3.7).
+The default Debian packages and Python binding are version `0.3.8`, from
+[RawStor v0.3.8](https://github.com/rawstor/librawstor/releases/tag/v0.3.8).
 Core downloads release packages during image provisioning and checks their
 pinned SHA256 checksums. CLI downloads OST, vhost,
 librawstor and bindings from the same release. Set `RAWSTOR_VERSION` for a release,
 `RAWSTOR_ARTIFACT_RUN` for another CI run, and `RAWSTOR_WHEEL_VERSION` when its
 binding version differs. `nodes init --version VERSION` overrides the
 release used for OST and binding installation. Build core with `LOCAL_GENESIS_SDK_PATH`
-pointing to the matching `gcl_sdk` checkout on `feat/rawstor`.
+pointing to the matching `gcl_sdk` checkout on `feat/rawstor-038`.
 
 ## Driver configuration
 
@@ -236,18 +235,15 @@ The LIST wire format distinguishes chunks (`1`) from objects (`2`); update
 clients, MDS and OST together. Read-only mirrored opens also require quorum;
 RawStor only bypasses it when `FORCE` is explicitly combined with `READONLY`.
 
-## Account-aware build compatibility
+## Project accounts and upgrade compatibility
 
-Build 44297955553 introduces account metadata and a mandatory handshake. Update
-librawstor, Python bindings, MDS, OST and vhost together. Existing pre-account MDS
-databases and object metadata are incompatible; RawStor provides no migration.
-Installing packages does not convert or delete existing data. Recreate
-disposable development storage before using the new build.
+Upgrade librawstor, Python bindings, MDS, OST and vhost together to 0.3.8.
+Earlier MDS databases and chunk member records are incompatible with this release.
 
-Exordos uses `project_id` as the RawStor account UUID. The hypervisor registers
-it on first disk creation and preserves it in the vhost configuration. A nil
-project UUID cannot own RawStor objects. This integration runs RawStor in explicit insecure mode: account UUIDs record
-ownership and filter listings, but do not authenticate callers.
+Exordos uses `project_id` as the RawStor account UUID, including the nil UUID.
+The vhost configuration preserves it for discovery. RawStor 0.3.8 uses PKI for
+account provisioning and requires no MDS account registration. In insecure mode,
+account UUIDs record ownership and filter listings without authenticating callers.
 
 ## Transport mode
 

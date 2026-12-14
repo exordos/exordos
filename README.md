@@ -89,8 +89,8 @@ Each cluster gets WARM persistent (two mirrors) and ephemeral (one mirror) pools
 sharing its physical capacity. Local qcow2 disks default to WARM ephemeral.
 See [Rawstor storage](docs/rawstor.md) for ports, policy CRUD and space accounting.
 
-`RAWSTOR_VERSION` defaults to `99.0.0`, from GitHub Actions run `42485659433`.
-The same run supplies OST, vhost, librawstor and binding `99.0.0+0.723cc03`.
+`RAWSTOR_VERSION` defaults to `0.3.8`. The CLI installs OST, vhost, librawstor
+and the Python binding from [RawStor v0.3.8](https://github.com/rawstor/librawstor/releases/tag/v0.3.8).
 
 ## Local test environment on Ubuntu
 
