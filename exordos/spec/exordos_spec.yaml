@@ -75,6 +75,10 @@ properties:
                       disk_size:
                         type: string
                         description: Disk size override
+                  enabled_if_env:
+                    type: string
+                    minLength: 1
+                    description: Build this image only when the named environment variable equals "true".
                   envs:
                     type: array
                     description: Environment variables

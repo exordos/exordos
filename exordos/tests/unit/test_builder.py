@@ -31,6 +31,32 @@ from exordos.builder import base
 from exordos.builder import builder as builder_module
 
 
+@pytest.mark.parametrize("value", [None, "false", "true"])
+def test_optional_image_is_filtered_before_format_resolution(
+    tmp_path, monkeypatch, value
+):
+    monkeypatch.delenv("BUILD_EXTRA", raising=False)
+    if value is not None:
+        monkeypatch.setenv("BUILD_EXTRA", value)
+    monkeypatch.setenv("GEN_IMG_FORMAT_EXTRA", "raw" if value == "true" else "invalid")
+    element = base.Element.from_config(
+        {
+            "images": [
+                {"name": "core", "script": "core.sh"},
+                {
+                    "name": "extra",
+                    "script": "extra.sh",
+                    "enabled_if_env": "BUILD_EXTRA",
+                    "format": "GEN_IMG_FORMAT_EXTRA",
+                },
+            ]
+        },
+        tmp_path,
+    )
+    expected = ["core", "extra"] if value == "true" else ["core"]
+    assert [image.name for image in element.images] == expected
+
+
 class TestBuilder:
     def test_fetch_dependency(
         self, simple_builder: builder_module.SimpleBuilder

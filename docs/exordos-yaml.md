@@ -57,6 +57,13 @@ build:
         - path: templates/my-template.yaml
 ```
 
+### Optional images
+
+Set `enabled_if_env: BUILD_EXTRA` on an entry in `images` to build it only
+when you run `BUILD_EXTRA=true exordos build .`. If the variable is unset
+or has any other value, the builder skips the image and omits it from the
+manifest template's `images` dictionary. Entries without this option always build.
+
 ### Building from a custom image URL
 
 Use the `exordos_custom` profile to build an element from an existing disk

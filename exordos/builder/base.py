@@ -276,7 +276,13 @@ class Element:
     ) -> "Element":
         """Create an element from configuration."""
         image_configs = element_config.pop("images", [])
-        images = [Image.from_config(img, work_dir) for img in image_configs]
+        images = []
+        for config in image_configs:
+            image = config.copy()
+            flag = image.pop("enabled_if_env", None)
+            if flag is not None and os.environ.get(flag) != "true":
+                continue
+            images.append(Image.from_config(image, work_dir))
 
         config_configs = element_config.pop("configs", [])
         configs = [Config.from_config(config, work_dir) for config in config_configs]
