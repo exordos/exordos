@@ -533,28 +533,22 @@ def nodes_add_cmd(
 @click.argument("identifier")
 @click.option("--name", default=None)
 @click.option("--description", default=None)
-@click.option("--endpoint", default=None)
 @click.option("--bind", "bind_address", default=None)
 @click.option("--failure-domain-path", default=None)
 @base.output_option
 @click.pass_context
 def nodes_update_cmd(ctx, identifier, output="table", **kwargs):
     data = {key: value for key, value in kwargs.items() if value is not None}
-    if "endpoint" in data:
-        _validate_uri(data["endpoint"], "ost")
-        data["endpoint"] = data["endpoint"].rstrip("/")
     client = _client(ctx)
     spec = {
         key: data.pop(key)
-        for key in ("endpoint", "bind_address", "failure_domain_path")
+        for key in ("bind_address", "failure_domain_path")
         if key in data
     }
     if spec:
         previous = base_client.get_entity(client, NODE_COLLECTION, identifier)[
             "driver_spec"
         ]
-        if "endpoint" in spec and "bind_address" not in spec:
-            previous.pop("bind_address", None)
         data["driver_spec"] = {**previous, **spec}
     table.show_resource(
         base_client.update_entity(client, NODE_COLLECTION, identifier, data),

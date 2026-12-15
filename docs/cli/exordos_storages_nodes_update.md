@@ -1,7 +1,7 @@
 
 # exordos_storages_nodes_update
 
-None
+To change the advertised endpoint, remove the empty node and register it again.
 
 ## Usage
 
@@ -27,11 +27,6 @@ None
     * Type: text
     * Default: `none`
     * Usage: `--description`
-
-* `endpoint`:
-    * Type: text
-    * Default: `none`
-    * Usage: `--endpoint`
 
 * `bind_address`:
     * Type: text

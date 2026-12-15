@@ -141,7 +141,7 @@ exordos storages pools update POOL_UUID --mirrors 2 --failure-domain rack
 Mirrors, failure domain, tier and ephemeral belong to the pool.
 A policy cannot change while disks or pending resources reference the pool.
 The chunk size is fixed internally at 1 GiB.
-MDS endpoints cannot change after registration. Cluster deletion automatically
+MDS and OST endpoints cannot change after registration. Cluster deletion automatically
 removes its empty nodes and pools; deletion is blocked while the cluster has managed
 or pending disks, or the OST contains unmanaged objects. Pool removal is
 blocked while disks still reference it. Unregistering a cluster retains
@@ -151,9 +151,10 @@ OST goes offline unexpectedly, its registration expires after missed heartbeats.
 Backing directories and their data remain. A deleting cluster stays in `DELETING`
 until the agents acknowledge stopping every OST; then its MDS is stopped through
 reconciliation. New disks, nodes and pools cannot be added while it is deleting.
-The assigned agent and backing location are immutable;
-`nodes update --bind IP:PORT --endpoint ost://HOST:PORT` changes connectivity only
-when the cluster has no managed disks. Nodes registered before this lifecycle
+The assigned agent and backing location are immutable. To change the advertised
+OST endpoint, remove the empty node and register it again. The local listener
+can be changed with `nodes update --bind IP:PORT` when the cluster has no
+managed or pending disks. Nodes registered before this lifecycle
 remain externally managed; their services are not automatically adopted or stopped.
 
 ## Shared free space

@@ -598,3 +598,21 @@ def test_nodes_do_not_expose_weight_option(command):
     result = invoke(["nodes", command, "--help"])
     assert result.exit_code == 0
     assert "--weight" not in result.output
+
+
+def test_nodes_update_rejects_endpoint_change(api):
+    result = invoke(["nodes", "update", NODE_UUID, "--endpoint", "ost://new:7777"])
+    assert result.exit_code == 2
+    assert "--endpoint" in result.output
+    api.update.assert_not_called()
+
+
+def test_nodes_update_bind_preserves_endpoint(api):
+    spec = {"kind": "rawstor", "endpoint": "ost://host:7777"}
+    api.get.return_value = {"driver_spec": spec.copy()}
+    result = invoke(["nodes", "update", NODE_UUID, "--bind", "127.0.0.1:7777"])
+    assert result.exit_code == 0, result.output
+    assert api.update.call_args.args[3]["driver_spec"] == {
+        **spec,
+        "bind_address": "127.0.0.1:7777",
+    }
