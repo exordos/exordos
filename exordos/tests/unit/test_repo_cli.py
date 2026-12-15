@@ -32,6 +32,123 @@ from exordos.common import cmd_context
 from exordos.repo import utils as repo_utils
 
 
+class TestRepositoryClear:
+    def test_clear_repository_deletes_only_elements(self):
+        client = mock.MagicMock()
+        repository_uuid = str(sys_uuid.uuid4())
+        element_uuids = [str(sys_uuid.uuid4()), str(sys_uuid.uuid4())]
+        client.filter.return_value = [{"uuid": uuid} for uuid in element_uuids]
+        with mock.patch(
+            "exordos.cmd.repo.commands.base_client.get_user_api_client",
+            return_value=client,
+        ):
+            result = testing.CliRunner().invoke(
+                repo_commands.repository_group,
+                ["clear", repository_uuid, "--yes"],
+                obj=mock.MagicMock(),
+            )
+
+        assert result.exit_code == 0, result.output
+        client.filter.assert_called_once_with(
+            c.REPOSITORY_ELEMENT_COLLECTION,
+            repository=f"{c.REPOSITORY_COLLECTION}{repository_uuid}",
+        )
+        assert client.delete.call_args_list == [
+            mock.call(c.REPOSITORY_ELEMENT_COLLECTION, uuid=uuid)
+            for uuid in element_uuids
+        ]
+        assert f"repository {repository_uuid} cleared" in result.output
+
+    def test_clear_repository_declined_confirmation(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch(
+                "exordos.cmd.repo.commands.base_client.get_user_api_client",
+                return_value=client,
+            ),
+            mock.patch("questionary.confirm") as confirm,
+        ):
+            confirm.return_value.ask.return_value = False
+            result = testing.CliRunner().invoke(
+                repo_commands.repository_group,
+                ["clear", str(sys_uuid.uuid4())],
+                obj=mock.MagicMock(),
+            )
+
+        assert result.exit_code == 0, result.output
+        client.filter.assert_not_called()
+        client.delete.assert_not_called()
+
+
+class TestRepositoryDelete:
+    def test_delete_repository_elements_before_repository(self):
+        client = mock.MagicMock()
+        repository_uuid = str(sys_uuid.uuid4())
+        element_uuid = str(sys_uuid.uuid4())
+        client.filter.return_value = [{"uuid": element_uuid}]
+        with mock.patch(
+            "exordos.cmd.repo.commands.base_client.get_user_api_client",
+            return_value=client,
+        ):
+            result = testing.CliRunner().invoke(
+                repo_commands.repository_group,
+                ["delete", repository_uuid, "--yes"],
+                obj=mock.MagicMock(),
+            )
+
+        assert result.exit_code == 0, result.output
+        client.filter.assert_called_once_with(
+            c.REPOSITORY_ELEMENT_COLLECTION,
+            repository=f"{c.REPOSITORY_COLLECTION}{repository_uuid}",
+        )
+        assert client.delete.call_args_list == [
+            mock.call(c.REPOSITORY_ELEMENT_COLLECTION, uuid=element_uuid),
+            mock.call(c.REPOSITORY_COLLECTION, uuid=repository_uuid),
+        ]
+
+    def test_delete_repository_by_name_without_elements(self):
+        client = mock.MagicMock()
+        repository_uuid = str(sys_uuid.uuid4())
+        client.filter.side_effect = [
+            [{"uuid": repository_uuid, "name": "upload"}],
+            [],
+        ]
+        with mock.patch(
+            "exordos.cmd.repo.commands.base_client.get_user_api_client",
+            return_value=client,
+        ):
+            result = testing.CliRunner().invoke(
+                repo_commands.repository_group,
+                ["delete", "upload", "--yes"],
+                obj=mock.MagicMock(),
+            )
+
+        assert result.exit_code == 0, result.output
+        client.delete.assert_called_once_with(
+            c.REPOSITORY_COLLECTION, uuid=repository_uuid
+        )
+
+    def test_delete_repository_declined_confirmation(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch(
+                "exordos.cmd.repo.commands.base_client.get_user_api_client",
+                return_value=client,
+            ),
+            mock.patch("questionary.confirm") as confirm,
+        ):
+            confirm.return_value.ask.return_value = False
+            result = testing.CliRunner().invoke(
+                repo_commands.repository_group,
+                ["delete", str(sys_uuid.uuid4())],
+                obj=mock.MagicMock(),
+            )
+
+        assert result.exit_code == 0, result.output
+        client.filter.assert_not_called()
+        client.delete.assert_not_called()
+
+
 class TestRepoElementsDelete:
     @pytest.mark.parametrize("command", ["delete", "d"])
     def test_delete_multiple_elements(self, command):
