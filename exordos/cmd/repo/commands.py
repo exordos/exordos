@@ -123,9 +123,10 @@ _repository_group = base.create_entity_group(
     add_delete_command=True,
 )
 
-# Add list and show commands to main repo group
+# Add list and delete commands to main repo group
 repository_group.add_command(_repository_group.commands["list"], aliases=["l"])
 repository_group.add_command(_repository_group.commands["show"], aliases=["get", "g"])
+repository_group.add_command(_repository_group.commands["delete"], aliases=["d"])
 
 
 def _delete_repository_elements(
@@ -172,37 +173,6 @@ def repository_clear_cmd(ctx: click.Context, uuid: tuple[str, ...], y: bool) -> 
 
 
 repository_group.add_command(repository_clear_cmd, aliases=["c"])
-
-
-@click.command("delete", help=f"Delete {REPOSITORY_ENTITY}")
-@click.argument("uuid", nargs=-1, type=str, required=True)
-@click.option(
-    "--yes",
-    "-y",
-    "y",
-    help="Automatically answer yes for all questions",
-    is_flag=True,
-)
-@click.pass_context
-def repository_delete_cmd(ctx: click.Context, uuid: tuple[str, ...], y: bool) -> None:
-    import questionary
-
-    client = base_client.get_user_api_client(ctx.obj.auth_data)
-    for name_or_uuid in uuid:
-        if not (
-            y
-            or questionary.confirm(f"Delete {REPOSITORY_ENTITY} {name_or_uuid}?").ask()
-        ):
-            continue
-        repository_uuid = base_client._get_entity_uuid(
-            client, c.REPOSITORY_COLLECTION, name_or_uuid
-        )
-        _delete_repository_elements(client, repository_uuid)
-        base_client.delete_entity(client, c.REPOSITORY_COLLECTION, repository_uuid)
-        click.echo(f"{REPOSITORY_ENTITY} {name_or_uuid} deleted")
-
-
-repository_group.add_command(repository_delete_cmd, aliases=["d"])
 
 
 @click.command("add", help=f"Add a new {REPOSITORY_ENTITY}")
