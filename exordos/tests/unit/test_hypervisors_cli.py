@@ -17,22 +17,20 @@ import base64
 import configparser
 import contextlib
 import getpass
-from unittest.mock import MagicMock
-from unittest.mock import call as mock_call
-from unittest.mock import patch
+from unittest import mock
 
 import click
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.cmd.backup import commands as backup_commands
 from exordos.cmd.compute.hypervisors import commands as hv_commands
+from exordos.common import cmd_context
 from exordos.common import crypto
-from exordos.common.cmd_context import ContextObject
 
 
-def _obj(auth_data: dict | None = None) -> ContextObject:
-    return ContextObject(
+def _obj(auth_data: dict | None = None) -> cmd_context.ContextObject:
+    return cmd_context.ContextObject(
         auth_data=auth_data or {},
         cfg_path=None,
         developer_key_path=None,
@@ -58,17 +56,17 @@ def _patch_common_init_deps():
     never asserts on by name, bundled into one context manager to stay
     under Python's nested `with (...)` item limit."""
     with (
-        patch.object(hv_commands, "_check_debian_like", return_value=True),
-        patch.object(hv_commands, "agent_venv_exists", return_value=False),
-        patch("subprocess.call", return_value=0),
-        patch.object(hv_commands, "_install_packages"),
-        patch.object(hv_commands, "install_rawstor_packages"),
-        patch.object(hv_commands, "add_libvirt_qemu_to_rawstor_group"),
-        patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
-        patch.object(hv_commands, "_add_user_to_groups"),
-        patch.object(hv_commands, "_create_storage_pool"),
-        patch.object(hv_commands, "_ensure_local_networks"),
-        patch.object(
+        mock.patch.object(hv_commands, "_check_debian_like", return_value=True),
+        mock.patch.object(hv_commands, "agent_venv_exists", return_value=False),
+        mock.patch("subprocess.call", return_value=0),
+        mock.patch.object(hv_commands, "_install_packages"),
+        mock.patch.object(hv_commands, "install_rawstor_packages"),
+        mock.patch.object(hv_commands, "add_libvirt_qemu_to_rawstor_group"),
+        mock.patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
+        mock.patch.object(hv_commands, "_add_user_to_groups"),
+        mock.patch.object(hv_commands, "_create_storage_pool"),
+        mock.patch.object(hv_commands, "_ensure_local_networks"),
+        mock.patch.object(
             hv_commands,
             "_download_rom_file",
             return_value="/usr/share/qemu/1af41041.rom",
@@ -104,11 +102,11 @@ class TestDetectLocalResources:
     """
 
     def test_detect_local_cores_uses_os_cpu_count(self) -> None:
-        with patch.object(hv_commands.os, "cpu_count", return_value=4):
+        with mock.patch.object(hv_commands.os, "cpu_count", return_value=4):
             assert hv_commands._detect_local_cores() == 4
 
     def test_detect_local_cores_falls_back_to_one(self) -> None:
-        with patch.object(hv_commands.os, "cpu_count", return_value=None):
+        with mock.patch.object(hv_commands.os, "cpu_count", return_value=None):
             assert hv_commands._detect_local_cores() == 1
 
     def test_detect_local_ram_mb_parses_meminfo(self, tmp_path) -> None:
@@ -176,10 +174,12 @@ class TestDefaultHypervisorUuid:
         product_uuid_path = tmp_path / "product_uuid"
         product_uuid_path.write_text("4c4c4544-0034-3010-8035-b9c04f503432\n")
 
-        fake_result = MagicMock(stdout="4c4c4544-0034-3010-8035-b9c04f503432\n")
+        fake_result = mock.MagicMock(stdout="4c4c4544-0034-3010-8035-b9c04f503432\n")
         with (
-            patch.object(hv_commands, "open", side_effect=PermissionError, create=True),
-            patch.object(
+            mock.patch.object(
+                hv_commands, "open", side_effect=PermissionError, create=True
+            ),
+            mock.patch.object(
                 hv_commands, "run_command", return_value=fake_result
             ) as run_mock,
         ):
@@ -198,8 +198,10 @@ class TestDefaultHypervisorUuid:
         product_uuid_path.write_text("4c4c4544-0034-3010-8035-b9c04f503432")
 
         with (
-            patch.object(hv_commands, "open", side_effect=PermissionError, create=True),
-            patch.object(
+            mock.patch.object(
+                hv_commands, "open", side_effect=PermissionError, create=True
+            ),
+            mock.patch.object(
                 hv_commands,
                 "run_command",
                 side_effect=hv_commands.exceptions.RunException("sudo cat failed"),
@@ -216,11 +218,13 @@ class TestDefaultHypervisorName:
     """
 
     def test_uses_hostname(self) -> None:
-        with patch.object(hv_commands.socket, "gethostname", return_value="host-1"):
+        with mock.patch.object(
+            hv_commands.socket, "gethostname", return_value="host-1"
+        ):
             assert hv_commands._default_hypervisor_name() == "host-1"
 
     def test_falls_back_when_hostname_empty(self) -> None:
-        with patch.object(hv_commands.socket, "gethostname", return_value=""):
+        with mock.patch.object(hv_commands.socket, "gethostname", return_value=""):
             assert hv_commands._default_hypervisor_name() == "hypervisor"
 
 
@@ -257,10 +261,12 @@ class TestLocalAgentNodeUuid:
         product_uuid_path = tmp_path / "product_uuid"
         product_uuid_path.write_text("some-product-uuid\n")
 
-        fake_result = MagicMock(stdout="some-product-uuid\n")
+        fake_result = mock.MagicMock(stdout="some-product-uuid\n")
         with (
-            patch.object(hv_commands, "open", side_effect=PermissionError, create=True),
-            patch.object(
+            mock.patch.object(
+                hv_commands, "open", side_effect=PermissionError, create=True
+            ),
+            mock.patch.object(
                 hv_commands, "run_command", return_value=fake_result
             ) as run_mock,
         ):
@@ -287,17 +293,17 @@ class TestInitCmdRegistration:
 
     def test_without_add_prepares_runtime_before_core_is_available(self) -> None:
         """Prepare dependencies without contacting Core during image builds."""
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv") as venv_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv") as venv_mock,
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ) as resolve_target_mock,
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands.base_client, "add_entity"),
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands.base_client, "add_entity"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -314,24 +320,24 @@ class TestInitCmdRegistration:
     def test_without_add_updates_bindings_for_existing_named_agent(self):
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "agent_venv_exists", return_value=True),
-            patch.object(hv_commands.os.path, "isfile", return_value=True),
-            patch.object(
+            mock.patch.object(hv_commands, "agent_venv_exists", return_value=True),
+            mock.patch.object(hv_commands.os.path, "isfile", return_value=True),
+            mock.patch.object(
                 hv_commands, "prepare_rawstor_wheel", return_value="/tmp/new.whl"
             ),
-            patch.object(hv_commands, "run_command") as run,
-            patch.object(
+            mock.patch.object(hv_commands, "run_command") as run,
+            mock.patch.object(
                 hv_commands.base_client, "register_agent_and_write_key"
             ) as register,
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 hv_commands.init_cmd,
                 ["--pool-agent-name", "my_universal_agent"],
                 obj=_obj(auth_data={}),
             )
         assert result.exit_code == 0, result.output
         assert run.call_args_list == [
-            mock_call(
+            mock.call(
                 [
                     "sudo",
                     "/opt/my_universal_agent/.venv/bin/pip",
@@ -341,24 +347,26 @@ class TestInitCmdRegistration:
                     "/tmp/new.whl",
                 ]
             ),
-            mock_call(
+            mock.call(
                 ["sudo", "systemctl", "restart", "exordos-my-universal-agent.service"]
             ),
         ]
         register.assert_not_called()
 
     def test_without_add_skips_registration_and_libvirt_config(self) -> None:
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt") as configure_libvirt_mock,
-            patch.object(hv_commands.base_client, "add_entity") as add_entity_mock,
+            mock.patch.object(
+                hv_commands, "_configure_libvirt"
+            ) as configure_libvirt_mock,
+            mock.patch.object(hv_commands.base_client, "add_entity") as add_entity_mock,
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -374,27 +382,27 @@ class TestInitCmdRegistration:
         """`init --add` must work like `init && add`: it forwards straight
         to add_cmd, with no get-then-update-if-exists indirection.
         """
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "_detect_local_cores", return_value=8),
-            patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "_detect_local_cores", return_value=8),
+            mock.patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(hv_commands, "add_cmd") as add_cmd_mock,
-            patch.object(hv_commands.base_client, "get_user_api_client"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands, "add_cmd") as add_cmd_mock,
+            mock.patch.object(hv_commands.base_client, "get_user_api_client"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -420,30 +428,30 @@ class TestInitCmdRegistration:
         it doesn't claim a local rawstor pool (storage nodes are initialized
         and registered separately), so driver_spec must not carry rawstor_pools.
         """
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "install_rawstor_packages") as rawstor_mock,
-            patch.object(hv_commands, "add_libvirt_qemu_to_rawstor_group"),
-            patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
-            patch.object(hv_commands, "_detect_local_cores", return_value=8),
-            patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "install_rawstor_packages") as rawstor_mock,
+            mock.patch.object(hv_commands, "add_libvirt_qemu_to_rawstor_group"),
+            mock.patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
+            mock.patch.object(hv_commands, "_detect_local_cores", return_value=8),
+            mock.patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(hv_commands, "add_cmd") as add_cmd_mock,
-            patch.object(hv_commands.base_client, "get_user_api_client"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands, "add_cmd") as add_cmd_mock,
+            mock.patch.object(hv_commands.base_client, "get_user_api_client"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -462,45 +470,45 @@ class TestInitCmdRegistration:
         local agent, same as `bootstrap` does, so the agent can talk
         to orch/status over encrypted communication.
         """
-        runner = CliRunner()
+        runner = testing.CliRunner()
         entity_uuid = "8d10a674-b454-4edb-a94f-f46b38b910d2"
-        fake_client = MagicMock()
+        fake_client = mock.MagicMock()
         auth_data = {"endpoint": "http://10.100.0.2/api/core", "username": "admin"}
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "_detect_local_cores", return_value=8),
-            patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "_detect_local_cores", return_value=8),
+            mock.patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client,
                 "get_user_api_client",
                 return_value=fake_client,
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client,
                 "add_entity",
                 return_value={"uuid": entity_uuid},
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client, "register_agent_and_write_key"
             ) as register_and_write_mock,
-            patch.object(hv_commands, "show_resource"),
-            patch.object(hv_commands, "reset_agent_meta_file") as reset_meta_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "show_resource"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file") as reset_meta_mock,
+            mock.patch.object(
                 hv_commands,
                 "write_agent_config",
                 return_value="/var/lib/exordos/universal_agent/private_key",
             ) as write_config_mock,
-            patch.object(
+            mock.patch.object(
                 hv_commands, "install_agent_systemd_unit"
             ) as install_unit_mock,
         ):
@@ -533,35 +541,37 @@ class TestInitCmdRegistration:
         )
 
     def test_add_without_connection_uri_or_name_uses_defaults(self) -> None:
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt") as configure_libvirt_mock,
-            patch.object(hv_commands, "_detect_local_cores", return_value=8),
-            patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
-            patch.object(
+            mock.patch.object(
+                hv_commands, "_configure_libvirt"
+            ) as configure_libvirt_mock,
+            mock.patch.object(hv_commands, "_detect_local_cores", return_value=8),
+            mock.patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.socket, "gethostname", return_value="my-hyper-host"
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client, "get_user_api_client"
             ) as get_client_mock,
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client, "add_entity", return_value={"uuid": "x"}
             ) as add_entity_mock,
-            patch.object(hv_commands, "show_resource"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands, "show_resource"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             auth_data = {"endpoint": "http://orch:11010", "username": "admin"}
             result = runner.invoke(
@@ -580,34 +590,34 @@ class TestInitCmdRegistration:
         assert data["avail_cores"] == 8
         assert data["avail_ram"] == 16384
         assert data["name"] == "my-hyper-host"
-        for call in get_client_mock.call_args_list:
-            assert call.args[0] == auth_data
+        for mock.call in get_client_mock.call_args_list:
+            assert mock.call.args[0] == auth_data
 
     def test_add_with_explicit_avail_cores_and_ram_skips_detection(self) -> None:
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "_detect_local_cores") as detect_cores_mock,
-            patch.object(hv_commands, "_detect_local_ram_mb") as detect_ram_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "_detect_local_cores") as detect_cores_mock,
+            mock.patch.object(hv_commands, "_detect_local_ram_mb") as detect_ram_mock,
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(hv_commands.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(hv_commands.base_client, "get_user_api_client"),
+            mock.patch.object(
                 hv_commands.base_client, "add_entity", return_value={"uuid": "x"}
             ) as add_entity_mock,
-            patch.object(hv_commands, "show_resource"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands, "show_resource"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -624,28 +634,28 @@ class TestInitCmdRegistration:
 
     def test_add_forwards_all_hypervisor_entity_options(self) -> None:
         entity_uuid = "8d10a674-b454-4edb-a94f-f46b38b910d2"
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(hv_commands.base_client, "get_user_api_client"),
-            patch.object(
+            mock.patch.object(hv_commands.base_client, "get_user_api_client"),
+            mock.patch.object(
                 hv_commands.base_client, "add_entity", return_value={"uuid": "x"}
             ) as add_entity_mock,
-            patch.object(hv_commands, "show_resource"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands, "show_resource"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -682,16 +692,18 @@ class TestInitCmdRegistration:
         assert data["machine_type"] == "HW"
 
     def test_remote_connection_uri_configures_libvirt(self) -> None:
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt") as configure_libvirt_mock,
+            mock.patch.object(
+                hv_commands, "_configure_libvirt"
+            ) as configure_libvirt_mock,
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -706,7 +718,7 @@ class TestInitCmdRegistration:
         """--add must authenticate with the same ctx.obj.auth_data the root
         `exordos --endpoint/--user/--password` options already resolved,
         not a separate credential source."""
-        runner = CliRunner()
+        runner = testing.CliRunner()
         auth_data = {
             "endpoint": "http://10.20.0.2/api/core",
             "username": "admin",
@@ -714,27 +726,27 @@ class TestInitCmdRegistration:
         }
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv"),
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv"),
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "_detect_local_cores", return_value=8),
-            patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "_detect_local_cores", return_value=8),
+            mock.patch.object(hv_commands, "_detect_local_ram_mb", return_value=16384),
+            mock.patch.object(
                 hv_commands, "local_agent_node_uuid", return_value="node-uuid"
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.base_client, "get_user_api_client"
             ) as get_client_mock,
-            patch.object(hv_commands.base_client, "add_entity", return_value={}),
-            patch.object(hv_commands, "show_resource"),
-            patch.object(hv_commands, "reset_agent_meta_file"),
-            patch.object(hv_commands, "write_agent_config"),
-            patch.object(hv_commands.base_client, "register_agent_and_write_key"),
-            patch.object(hv_commands, "install_agent_systemd_unit"),
+            mock.patch.object(hv_commands.base_client, "add_entity", return_value={}),
+            mock.patch.object(hv_commands, "show_resource"),
+            mock.patch.object(hv_commands, "reset_agent_meta_file"),
+            mock.patch.object(hv_commands, "write_agent_config"),
+            mock.patch.object(hv_commands.base_client, "register_agent_and_write_key"),
+            mock.patch.object(hv_commands, "install_agent_systemd_unit"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -743,26 +755,26 @@ class TestInitCmdRegistration:
             )
 
         assert result.exit_code == 0, result.output
-        for call in get_client_mock.call_args_list:
-            assert call.args[0] == auth_data
+        for mock.call in get_client_mock.call_args_list:
+            assert mock.call.args[0] == auth_data
 
     def test_init_always_installs_rawstor_hypervisor_package_set(self) -> None:
-        runner = CliRunner()
+        runner = testing.CliRunner()
         with (
             _patch_common_init_deps(),
-            patch.object(hv_commands, "install_agent_venv") as venv_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "install_agent_venv") as venv_mock,
+            mock.patch.object(
                 hv_commands,
                 "resolve_agent_install_target",
                 return_value=_FAKE_AGENT_TARGET,
             ),
-            patch.object(hv_commands, "_configure_libvirt"),
-            patch.object(hv_commands, "is_root", return_value=False),
-            patch.object(hv_commands, "install_rawstor_packages") as rawstor_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "_configure_libvirt"),
+            mock.patch.object(hv_commands, "is_root", return_value=False),
+            mock.patch.object(hv_commands, "install_rawstor_packages") as rawstor_mock,
+            mock.patch.object(
                 hv_commands, "add_libvirt_qemu_to_rawstor_group"
             ) as group_mock,
-            patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
+            mock.patch.object(hv_commands, "allow_apparmor_access_to_rawstor_sockets"),
         ):
             result = runner.invoke(
                 hv_commands.init_cmd,
@@ -837,8 +849,8 @@ class TestEnsureLocalNetworks:
 
     def test_creates_missing_boot_network(self) -> None:
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=False),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=False),
+            mock.patch.object(
                 hv_commands.libvirt, "create_isolated_network"
             ) as isolated_mock,
         ):
@@ -850,11 +862,11 @@ class TestEnsureLocalNetworks:
 
     def test_skips_boot_network_that_already_exists(self) -> None:
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=True),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=True),
+            mock.patch.object(
                 hv_commands.libvirt, "create_isolated_network"
             ) as isolated_mock,
-            patch.object(
+            mock.patch.object(
                 hv_commands.libvirt, "create_bridge_forward_network"
             ) as bridge_mock,
         ):
@@ -869,9 +881,9 @@ class TestEnsureLocalNetworks:
         """On a 'network'-type hypervisor, --network is deliberately left
         to the operator - only the boot network is auto-created."""
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=False),
-            patch.object(hv_commands.libvirt, "create_isolated_network"),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=False),
+            mock.patch.object(hv_commands.libvirt, "create_isolated_network"),
+            mock.patch.object(
                 hv_commands.libvirt, "create_bridge_forward_network"
             ) as bridge_mock,
         ):
@@ -886,8 +898,8 @@ class TestEnsureLocalNetworks:
         both the main and boot logical networks fall back to
         --network's own value as the underlying bridge device."""
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=False),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=False),
+            mock.patch.object(
                 hv_commands.libvirt, "create_bridge_forward_network"
             ) as bridge_mock,
         ):
@@ -897,8 +909,8 @@ class TestEnsureLocalNetworks:
 
         bridge_mock.assert_has_calls(
             [
-                mock_call(name="exordos-core-net", bridge="exordos-core-net"),
-                mock_call(name="exordos-core-boot-net", bridge="exordos-core-net"),
+                mock.call(name="exordos-core-net", bridge="exordos-core-net"),
+                mock.call(name="exordos-core-boot-net", bridge="exordos-core-net"),
             ],
             any_order=True,
         )
@@ -908,8 +920,8 @@ class TestEnsureLocalNetworks:
         --network's own value - e.g. the boot subnet is reachable over a
         separate L2/NIC from the main one."""
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=False),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=False),
+            mock.patch.object(
                 hv_commands.libvirt, "create_bridge_forward_network"
             ) as bridge_mock,
         ):
@@ -923,8 +935,8 @@ class TestEnsureLocalNetworks:
 
         bridge_mock.assert_has_calls(
             [
-                mock_call(name="exordos-core-net", bridge="br-core"),
-                mock_call(name="exordos-core-boot-net", bridge="br-boot"),
+                mock.call(name="exordos-core-net", bridge="br-core"),
+                mock.call(name="exordos-core-boot-net", bridge="br-boot"),
             ],
             any_order=True,
         )
@@ -935,8 +947,8 @@ class TestEnsureLocalNetworks:
         """Without --boot-bridge, the boot network rides --network-bridge
         (the real device) rather than --network (the logical name)."""
         with (
-            patch.object(hv_commands.libvirt, "has_net", return_value=False),
-            patch.object(
+            mock.patch.object(hv_commands.libvirt, "has_net", return_value=False),
+            mock.patch.object(
                 hv_commands.libvirt, "create_bridge_forward_network"
             ) as bridge_mock,
         ):
@@ -950,8 +962,8 @@ class TestEnsureLocalNetworks:
 
         bridge_mock.assert_has_calls(
             [
-                mock_call(name="exordos-core-net", bridge="br-core"),
-                mock_call(name="exordos-core-boot-net", bridge="br-core"),
+                mock.call(name="exordos-core-net", bridge="br-core"),
+                mock.call(name="exordos-core-boot-net", bridge="br-core"),
             ],
             any_order=True,
         )
@@ -971,7 +983,7 @@ class TestAgentSetup:
         assert len(base64.b64decode(key_base64)) == 32
 
     def test_reset_agent_meta_file_removes_it_via_sudo(self) -> None:
-        with patch.object(hv_commands, "run_command") as run_mock:
+        with mock.patch.object(hv_commands, "run_command") as run_mock:
             hv_commands.reset_agent_meta_file("/opt/exordos-hyper-agent/pool_meta.json")
 
         run_mock.assert_called_once_with(
@@ -985,20 +997,22 @@ class TestAgentSetup:
         the current user, plus the /usr/bin symlink."""
         venv_path = str(tmp_path / "agent-home" / "venv")
         with (
-            patch.object(hv_commands, "run_command") as run_mock,
-            patch.object(hv_commands, "STANDARD_AGENT_VENV_PATH", venv_path),
-            patch.object(hv_commands, "STANDARD_AGENT_BIN_SYMLINK", "/usr/bin/fake"),
+            mock.patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "STANDARD_AGENT_VENV_PATH", venv_path),
+            mock.patch.object(
+                hv_commands, "STANDARD_AGENT_BIN_SYMLINK", "/usr/bin/fake"
+            ),
         ):
             hv_commands.install_agent_venv(venv_path)
 
         assert run_mock.call_args_list == [
-            mock_call(["sudo", "mkdir", "-p", str(tmp_path / "agent-home")]),
-            mock_call(
+            mock.call(["sudo", "mkdir", "-p", str(tmp_path / "agent-home")]),
+            mock.call(
                 ["sudo", "chown", getpass.getuser(), str(tmp_path / "agent-home")]
             ),
-            mock_call(["python3", "-m", "venv", venv_path]),
-            mock_call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
-            mock_call(
+            mock.call(["python3", "-m", "venv", venv_path]),
+            mock.call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
+            mock.call(
                 [
                     "sudo",
                     "ln",
@@ -1017,18 +1031,20 @@ class TestAgentSetup:
         this code isn't managing."""
         venv_path = str(tmp_path / "agent-home" / "venv")
         with (
-            patch.object(hv_commands, "run_command") as run_mock,
-            patch.object(hv_commands, "STANDARD_AGENT_VENV_PATH", "/opt/other/.venv"),
+            mock.patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(
+                hv_commands, "STANDARD_AGENT_VENV_PATH", "/opt/other/.venv"
+            ),
         ):
             hv_commands.install_agent_venv(venv_path)
 
         assert run_mock.call_args_list == [
-            mock_call(["sudo", "mkdir", "-p", str(tmp_path / "agent-home")]),
-            mock_call(
+            mock.call(["sudo", "mkdir", "-p", str(tmp_path / "agent-home")]),
+            mock.call(
                 ["sudo", "chown", getpass.getuser(), str(tmp_path / "agent-home")]
             ),
-            mock_call(["python3", "-m", "venv", venv_path]),
-            mock_call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
+            mock.call(["python3", "-m", "venv", venv_path]),
+            mock.call([f"{venv_path}/bin/pip", "install", "gcl_sdk[libvirt]"]),
         ]
 
     def test_install_agent_venv_extends_existing_venv_via_sudo_pip(
@@ -1040,7 +1056,7 @@ class TestAgentSetup:
         venv_path = tmp_path / "agent-home" / "venv"
         venv_path.mkdir(parents=True)
 
-        with patch.object(hv_commands, "run_command") as run_mock:
+        with mock.patch.object(hv_commands, "run_command") as run_mock:
             hv_commands.install_agent_venv(str(venv_path))
 
         run_mock.assert_called_once_with(
@@ -1057,8 +1073,8 @@ class TestAgentSetup:
         venv_path.mkdir(parents=True)
 
         with (
-            patch.object(hv_commands, "run_command") as run_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(
                 hv_commands, "prepare_rawstor_wheel", return_value="/tmp/rawstor.whl"
             ),
         ):
@@ -1079,8 +1095,8 @@ class TestAgentSetup:
     ) -> None:
         unit_path = str(tmp_path / "systemd" / "agent.service")
         with (
-            patch.object(hv_commands, "write_root_owned_file") as write_mock,
-            patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "write_root_owned_file") as write_mock,
+            mock.patch.object(hv_commands, "run_command") as run_mock,
         ):
             hv_commands.install_agent_systemd_unit(
                 config_path="/etc/exordos_universal_agent/exordos_universal_agent.conf",
@@ -1092,11 +1108,11 @@ class TestAgentSetup:
         assert write_call[1] == unit_path
         assert write_mock.call_args.kwargs == {"mode": "644"}
         assert run_mock.call_args_list == [
-            mock_call(["sudo", "systemctl", "daemon-reload"]),
-            mock_call(
+            mock.call(["sudo", "systemctl", "daemon-reload"]),
+            mock.call(
                 ["sudo", "systemctl", "enable", "exordos-universal-agent.service"]
             ),
-            mock_call(
+            mock.call(
                 ["sudo", "systemctl", "restart", "exordos-universal-agent.service"]
             ),
         ]
@@ -1113,8 +1129,8 @@ class TestAgentSetup:
         unit_path.write_text("[Unit]\nold stale content\n")
 
         with (
-            patch.object(hv_commands, "write_root_owned_file") as write_mock,
-            patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "write_root_owned_file") as write_mock,
+            mock.patch.object(hv_commands, "run_command") as run_mock,
         ):
             hv_commands.install_agent_systemd_unit(
                 config_path="/etc/exordos_universal_agent/exordos_universal_agent.conf",
@@ -1126,11 +1142,11 @@ class TestAgentSetup:
         assert write_call[1] == str(unit_path)
         assert write_mock.call_args.kwargs == {"mode": "644"}
         assert run_mock.call_args_list == [
-            mock_call(["sudo", "systemctl", "daemon-reload"]),
-            mock_call(
+            mock.call(["sudo", "systemctl", "daemon-reload"]),
+            mock.call(
                 ["sudo", "systemctl", "enable", "exordos-universal-agent.service"]
             ),
-            mock_call(
+            mock.call(
                 ["sudo", "systemctl", "restart", "exordos-universal-agent.service"]
             ),
         ]
@@ -1146,15 +1162,15 @@ class TestInstallRawstorPackages:
         deb_dir = "/tmp/rawstor-packages-private"
 
         with (
-            patch.object(hv_commands, "run_command") as run_mock,
-            patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", ""),
+            mock.patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", ""),
         ):
             run_mock.return_value.stdout = "/tmp/rawstor-packages-private"
             hv_commands.install_rawstor_packages(["librawstor", "rawstor-ost"])
 
         assert run_mock.call_args_list == [
-            mock_call(["mktemp", "-d", "-t", "rawstor-packages-XXXXXXXX"], sudo=False),
-            mock_call(
+            mock.call(["mktemp", "-d", "-t", "rawstor-packages-XXXXXXXX"], sudo=False),
+            mock.call(
                 [
                     "wget",
                     f"{base_url}/librawstor_{version}_amd64.deb",
@@ -1163,7 +1179,7 @@ class TestInstallRawstorPackages:
                 ],
                 sudo=False,
             ),
-            mock_call(
+            mock.call(
                 [
                     "wget",
                     f"{base_url}/rawstor-ost_{version}_amd64.deb",
@@ -1172,7 +1188,7 @@ class TestInstallRawstorPackages:
                 ],
                 sudo=False,
             ),
-            mock_call(
+            mock.call(
                 [
                     "apt-get",
                     "install",
@@ -1184,13 +1200,13 @@ class TestInstallRawstorPackages:
                 env=dict(DEBIAN_FRONTEND="noninteractive"),
                 sudo=False,
             ),
-            mock_call(["rm", "-rf", "--", deb_dir], sudo=False),
+            mock.call(["rm", "-rf", "--", deb_dir], sudo=False),
         ]
 
     def test_passes_sudo_through(self) -> None:
         with (
-            patch.object(hv_commands, "run_command") as run_mock,
-            patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", ""),
+            mock.patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", ""),
         ):
             run_mock.return_value.stdout = "/tmp/rawstor-packages-private"
             hv_commands.install_rawstor_packages(["librawstor"], add_sudo=True)
@@ -1204,7 +1220,7 @@ class TestAddLibvirtQemuToRawstorGroup:
     group-owned, mode-0660 vhost-user sockets."""
 
     def test_adds_libvirt_qemu_to_the_rawstor_group(self) -> None:
-        with patch.object(hv_commands, "run_command") as run_mock:
+        with mock.patch.object(hv_commands, "run_command") as run_mock:
             hv_commands.add_libvirt_qemu_to_rawstor_group()
 
         run_mock.assert_called_once_with(
@@ -1212,7 +1228,7 @@ class TestAddLibvirtQemuToRawstorGroup:
         )
 
     def test_passes_sudo_through(self) -> None:
-        with patch.object(hv_commands, "run_command") as run_mock:
+        with mock.patch.object(hv_commands, "run_command") as run_mock:
             hv_commands.add_libvirt_qemu_to_rawstor_group(add_sudo=True)
 
         run_mock.assert_called_once_with(
@@ -1227,11 +1243,11 @@ class TestInstallAndConfigureRawstor:
 
     def test_installs_packages_then_grants_qemu_access(self) -> None:
         with (
-            patch.object(hv_commands, "install_rawstor_packages") as install_mock,
-            patch.object(
+            mock.patch.object(hv_commands, "install_rawstor_packages") as install_mock,
+            mock.patch.object(
                 hv_commands, "add_libvirt_qemu_to_rawstor_group"
             ) as group_mock,
-            patch.object(
+            mock.patch.object(
                 hv_commands, "allow_apparmor_access_to_rawstor_sockets"
             ) as apparmor_mock,
         ):
@@ -1244,14 +1260,14 @@ class TestInstallAndConfigureRawstor:
 
 class TestStoragePoolExists:
     def test_true_when_pool_name_is_in_the_listing(self) -> None:
-        result = MagicMock(output="default\ndefault-pool\n")
-        with patch.object(hv_commands, "runsh") as runsh_mock:
+        result = mock.MagicMock(output="default\ndefault-pool\n")
+        with mock.patch.object(hv_commands.run, "runsh") as runsh_mock:
             runsh_mock.return_value.raise_on_result.return_value = result
             assert hv_commands.storage_pool_exists("default-pool") is True
 
     def test_false_when_pool_name_is_not_in_the_listing(self) -> None:
-        result = MagicMock(output="default\n")
-        with patch.object(hv_commands, "runsh") as runsh_mock:
+        result = mock.MagicMock(output="default\n")
+        with mock.patch.object(hv_commands.run, "runsh") as runsh_mock:
             runsh_mock.return_value.raise_on_result.return_value = result
             assert hv_commands.storage_pool_exists("default-pool") is False
 
@@ -1261,8 +1277,10 @@ class TestAgentVenvExists:
         (tmp_path / "bin").mkdir()
         (tmp_path / "bin/python").touch()
         with (
-            patch.object(hv_commands, "_agent_venv_path", return_value=str(tmp_path)),
-            patch.object(hv_commands, "run_command") as run,
+            mock.patch.object(
+                hv_commands, "_agent_venv_path", return_value=str(tmp_path)
+            ),
+            mock.patch.object(hv_commands, "run_command") as run,
         ):
             run.return_value.returncode = 0
             assert hv_commands.agent_venv_exists("exordos-agent") is True
@@ -1270,7 +1288,7 @@ class TestAgentVenvExists:
             assert hv_commands.agent_venv_exists("exordos-agent") is False
 
     def test_false_when_the_venv_directory_is_missing(self, tmp_path) -> None:
-        with patch.object(
+        with mock.patch.object(
             hv_commands, "_agent_venv_path", return_value=str(tmp_path / "missing")
         ):
             assert hv_commands.agent_venv_exists("exordos-agent") is False
@@ -1284,8 +1302,8 @@ class TestAllowApparmorAccessToRawstorSockets:
 
     def test_writes_the_dropin_and_reloads_apparmor(self) -> None:
         with (
-            patch.object(hv_commands, "write_root_owned_file") as write_mock,
-            patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "write_root_owned_file") as write_mock,
+            mock.patch.object(hv_commands, "run_command") as run_mock,
         ):
             hv_commands.allow_apparmor_access_to_rawstor_sockets()
 
@@ -1300,8 +1318,8 @@ class TestAllowApparmorAccessToRawstorSockets:
 
     def test_passes_sudo_through(self) -> None:
         with (
-            patch.object(hv_commands, "write_root_owned_file"),
-            patch.object(hv_commands, "run_command") as run_mock,
+            mock.patch.object(hv_commands, "write_root_owned_file"),
+            mock.patch.object(hv_commands, "run_command") as run_mock,
         ):
             hv_commands.allow_apparmor_access_to_rawstor_sockets(add_sudo=True)
 
@@ -1329,10 +1347,12 @@ class TestReadExistingConfig:
         config_path = tmp_path / "exordos_universal_agent.conf"
         config_path.write_text("[universal_agent]\n")
 
-        fake_result = MagicMock(stdout="[universal_agent]\nfrom sudo cat\n")
+        fake_result = mock.MagicMock(stdout="[universal_agent]\nfrom sudo cat\n")
         with (
-            patch.object(hv_commands, "open", side_effect=PermissionError, create=True),
-            patch.object(
+            mock.patch.object(
+                hv_commands, "open", side_effect=PermissionError, create=True
+            ),
+            mock.patch.object(
                 hv_commands, "run_command", return_value=fake_result
             ) as run_mock,
         ):
@@ -1352,7 +1372,7 @@ class TestWriteAgentConfig:
         if existing_payload:
             content += f"payload_path = {existing_payload}\n"
         config_path.write_text(content)
-        with patch.object(hv_commands, "write_root_owned_file") as write:
+        with mock.patch.object(hv_commands, "write_root_owned_file") as write:
             hv_commands.write_agent_config(
                 orch_endpoint="http://core:11011",
                 status_endpoint="http://core:11012",
@@ -1376,7 +1396,7 @@ class TestWriteAgentConfig:
             if cmd[:2] == ["sudo", "install"]:
                 written["content"] = open(cmd[4]).read()
 
-        with patch.object(crypto, "run_command", side_effect=fake_run):
+        with mock.patch.object(crypto, "run_command", side_effect=fake_run):
             private_key_path = hv_commands.write_agent_config(
                 orch_endpoint="http://10.20.0.2:11011",
                 status_endpoint="http://10.20.0.2:11012",
@@ -1409,7 +1429,7 @@ class TestWriteAgentConfig:
             if cmd[:2] == ["sudo", "install"]:
                 written["content"] = open(cmd[4]).read()
 
-        with patch.object(crypto, "run_command", side_effect=fake_run):
+        with mock.patch.object(crypto, "run_command", side_effect=fake_run):
             private_key_path = hv_commands.write_agent_config(
                 orch_endpoint="http://10.20.0.2:11011",
                 status_endpoint="http://10.20.0.2:11012",
@@ -1440,7 +1460,7 @@ class TestWriteAgentConfig:
             if cmd[:2] == ["sudo", "install"]:
                 written["content"] = open(cmd[4]).read()
 
-        with patch.object(crypto, "run_command", side_effect=fake_run):
+        with mock.patch.object(crypto, "run_command", side_effect=fake_run):
             hv_commands.write_agent_config(
                 orch_endpoint="http://10.20.0.2:11011",
                 status_endpoint="http://10.20.0.2:11012",
@@ -1500,7 +1520,7 @@ class TestEndpointIdentity:
     """
 
     def test_resolves_hostname_to_ip(self) -> None:
-        with patch.object(
+        with mock.patch.object(
             hv_commands.socket, "gethostbyname", return_value="10.100.0.2"
         ):
             assert hv_commands._endpoint_identity(
@@ -1508,7 +1528,9 @@ class TestEndpointIdentity:
             ) == ("10.100.0.2", 11011)
 
     def test_falls_back_to_raw_hostname_when_resolution_fails(self) -> None:
-        with patch.object(hv_commands.socket, "gethostbyname", side_effect=OSError):
+        with mock.patch.object(
+            hv_commands.socket, "gethostbyname", side_effect=OSError
+        ):
             assert hv_commands._endpoint_identity("http://unresolvable:11011") == (
                 "unresolvable",
                 11011,
@@ -1519,7 +1541,9 @@ class TestEndpointIdentity:
         # raising - resolving it would make two differently-broken
         # (hostless) endpoints compare equal, defeating the "erring
         # towards different core" default.
-        with patch.object(hv_commands.socket, "gethostbyname") as gethostbyname_mock:
+        with mock.patch.object(
+            hv_commands.socket, "gethostbyname"
+        ) as gethostbyname_mock:
             identity = hv_commands._endpoint_identity("http:///no-host-here")
 
         gethostbyname_mock.assert_not_called()
@@ -1533,7 +1557,7 @@ class TestResolveAgentInstallTarget:
 
     def test_no_existing_config_resolves_the_named_paths(self, tmp_path) -> None:
         config_path = str(tmp_path / "exordos_universal_agent.conf")
-        with patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)):
+        with mock.patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)):
             target = hv_commands.resolve_agent_install_target(
                 agent_name=hv_commands.DEFAULT_AGENT_NAME,
                 orch_endpoint="http://10.20.0.2:11011",
@@ -1551,7 +1575,7 @@ class TestResolveAgentInstallTarget:
             "orch_endpoint = http://10.20.0.2:11011\n"
             "status_endpoint = http://10.20.0.2:11012\n"
         )
-        with patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)):
+        with mock.patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)):
             target = hv_commands.resolve_agent_install_target(
                 agent_name=hv_commands.DEFAULT_AGENT_NAME,
                 orch_endpoint="http://10.20.0.2:11011",
@@ -1575,8 +1599,8 @@ class TestResolveAgentInstallTarget:
             "status_endpoint = http://core.local.genesis-core.tech:11012\n"
         )
         with (
-            patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)),
-            patch.object(
+            mock.patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)),
+            mock.patch.object(
                 hv_commands.socket, "gethostbyname", return_value="10.100.0.2"
             ),
         ):
@@ -1599,8 +1623,8 @@ class TestResolveAgentInstallTarget:
             "status_endpoint = http://core.local.genesis-core.tech:11012\n"
         )
         with (
-            patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)),
-            patch.object(hv_commands.socket, "gethostbyname", side_effect=OSError),
+            mock.patch.object(hv_commands, "AGENT_CONFIG_DIR", str(tmp_path)),
+            mock.patch.object(hv_commands.socket, "gethostbyname", side_effect=OSError),
             pytest.raises(click.ClickException, match="different core"),
         ):
             hv_commands.resolve_agent_install_target(
@@ -1613,10 +1637,10 @@ class TestResolveAgentInstallTarget:
 class TestZfsSnapshotCommands:
     @pytest.mark.parametrize("output", [b"pool/b@s2\npool/a@s1\n", b""])
     def test_snapshot_list_lists_all_snapshots(self, output):
-        with patch.object(
+        with mock.patch.object(
             backup_commands.subprocess, "check_output", return_value=output
         ) as listing:
-            result = CliRunner().invoke(backup_commands.snapshot_list_cmd)
+            result = testing.CliRunner().invoke(backup_commands.snapshot_list_cmd)
         assert result.exit_code == 0
         listing.assert_called_once_with(
             ["sudo", "zfs", "list", "-H", "-t", "snapshot", "-o", "name"]
@@ -1628,8 +1652,10 @@ class TestZfsSnapshotCommands:
 
     @pytest.mark.parametrize("args", [[], ["--all", "pool/a@s1"]])
     def test_snapshot_delete_rejects_invalid_selection(self, args):
-        with patch.object(backup_commands.subprocess, "check_output") as listing:
-            result = CliRunner().invoke(backup_commands.snapshot_delete_cmd, args)
+        with mock.patch.object(backup_commands.subprocess, "check_output") as listing:
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_delete_cmd, args
+            )
         assert result.exit_code == 2
         listing.assert_not_called()
 
@@ -1647,29 +1673,33 @@ class TestZfsSnapshotCommands:
         self, args, answer, expected
     ):
         with (
-            patch.object(
+            mock.patch.object(
                 backup_commands.subprocess,
                 "check_output",
                 return_value=b"pool/b@s2\npool/a@s1\n",
             ),
-            patch.object(backup_commands.subprocess, "check_call") as destroy,
+            mock.patch.object(backup_commands.subprocess, "check_call") as destroy,
         ):
-            result = CliRunner().invoke(
+            result = testing.CliRunner().invoke(
                 backup_commands.snapshot_delete_cmd, args, input=answer
             )
         assert result.exit_code == (
             0 if expected else (2 if "pool/missing@s1" in args else 1)
         )
         assert destroy.call_args_list == [
-            mock_call(["sudo", "zfs", "destroy", name]) for name in expected
+            mock.call(["sudo", "zfs", "destroy", name]) for name in expected
         ]
 
     def test_snapshot_delete_all_handles_empty_list(self):
         with (
-            patch.object(backup_commands.subprocess, "check_output", return_value=b""),
-            patch.object(backup_commands.subprocess, "check_call") as destroy,
+            mock.patch.object(
+                backup_commands.subprocess, "check_output", return_value=b""
+            ),
+            mock.patch.object(backup_commands.subprocess, "check_call") as destroy,
         ):
-            result = CliRunner().invoke(backup_commands.snapshot_delete_cmd, ["--all"])
+            result = testing.CliRunner().invoke(
+                backup_commands.snapshot_delete_cmd, ["--all"]
+            )
         assert result.exit_code == 0
         assert "No ZFS snapshots found" in result.output
         destroy.assert_not_called()
@@ -1677,7 +1707,7 @@ class TestZfsSnapshotCommands:
 
 class TestRawstorArtifacts:
     def test_default_packages_and_wheel_use_release_assets(self):
-        with patch.object(hv_commands, "run_command") as run:
+        with mock.patch.object(hv_commands, "run_command") as run:
             run.return_value.stdout = "/tmp/rawstor-packages-private"
             hv_commands.install_rawstor_packages(["librawstor", "rawstor-vhost"])
             wheel = hv_commands.prepare_rawstor_wheel()
@@ -1695,14 +1725,14 @@ class TestRawstorArtifacts:
 
     def test_ci_artifact_packages_use_the_pinned_run_and_install_dependencies(self):
         with (
-            patch.object(hv_commands, "RAWSTOR_VERSION", "99.0.0"),
-            patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", "44297955553"),
-            patch.object(
+            mock.patch.object(hv_commands, "RAWSTOR_VERSION", "99.0.0"),
+            mock.patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", "44297955553"),
+            mock.patch.object(
                 hv_commands,
                 "RAWSTOR_DEB_URL",
                 "https://nightly.link/rawstor/librawstor/actions/artifacts/14425078163.zip",
             ),
-            patch.object(hv_commands, "run_command") as run,
+            mock.patch.object(hv_commands, "run_command") as run,
         ):
             run.return_value.stdout = "/tmp/rawstor-packages-private"
             hv_commands.install_rawstor_packages(["librawstor", "rawstor-ost"], True)
@@ -1732,17 +1762,17 @@ class TestRawstorArtifacts:
 
     def test_ci_wheel_is_extracted_before_pip_installs_it(self):
         with (
-            patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", "44297955553"),
-            patch.object(hv_commands, "RAWSTOR_WHEEL_VERSION", "99.0.0+0.eee4365"),
-            patch.object(
+            mock.patch.object(hv_commands, "RAWSTOR_ARTIFACT_RUN", "44297955553"),
+            mock.patch.object(hv_commands, "RAWSTOR_WHEEL_VERSION", "99.0.0+0.eee4365"),
+            mock.patch.object(
                 hv_commands,
                 "RAWSTOR_WHEEL_URL",
                 "https://nightly.link/rawstor/librawstor/actions/artifacts/14425391229.zip",
             ),
-            patch.object(
+            mock.patch.object(
                 hv_commands.tempfile, "mkdtemp", return_value="/tmp/rawstor-wheel-test"
             ),
-            patch.object(hv_commands, "run_command") as run,
+            mock.patch.object(hv_commands, "run_command") as run,
         ):
             wheel = hv_commands.prepare_rawstor_wheel()
         assert wheel.endswith(
@@ -1753,7 +1783,7 @@ class TestRawstorArtifacts:
             "https://nightly.link/rawstor/librawstor/actions/artifacts/14425391229.zip",
             "-O",
             "/tmp/rawstor-wheel-test/python3-rawstor.whl.zip",
-        ] in [call.args[0] for call in run.call_args_list]
+        ] in [mock.call.args[0] for mock.call in run.call_args_list]
         assert run.call_args.args[0][:4] == ["python3", "-m", "zipfile", "-e"]
 
 
@@ -1761,11 +1791,11 @@ def test_rawstor_package_staging_is_removed_after_download_failure():
     def command(args, **kwargs):
         if args[0] == "wget":
             raise RuntimeError("download failed")
-        return MagicMock(stdout="/tmp/rawstor-packages-private\n")
+        return mock.MagicMock(stdout="/tmp/rawstor-packages-private\n")
 
-    with patch.object(hv_commands, "run_command", side_effect=command) as run:
+    with mock.patch.object(hv_commands, "run_command", side_effect=command) as run:
         with pytest.raises(RuntimeError, match="download failed"):
             hv_commands.install_rawstor_packages(["librawstor"], add_sudo=True)
-    assert run.call_args == mock_call(
+    assert run.call_args == mock.call(
         ["rm", "-rf", "--", "/tmp/rawstor-packages-private"], sudo=True
     )

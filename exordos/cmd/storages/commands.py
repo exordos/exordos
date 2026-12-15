@@ -19,21 +19,19 @@ import os
 import socket
 import subprocess
 import time
-from urllib.parse import urlparse
+from urllib import parse
 import uuid as sys_uuid
 
 import rich_click as click
 
 from exordos import constants as c
+from exordos import logger
 from exordos.clients import base_client
-from exordos.cmd.aliases import ClickAliasedGroup
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import aliases
+from exordos.cmd import base
 from exordos.cmd.compute.hypervisors import commands as hyper_commands
-from exordos.common.run import run_command
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
-from exordos.logger import ClickLogger
+from exordos.common import run
+from exordos.common import table
 
 DISK_TIERS = ["COLD", "WARM", "HOT"]
 RAWSTOR_OST_ENDPOINT_PORT = 7777
@@ -41,12 +39,12 @@ NODE_COLLECTION = "v1/storage/nodes/"
 POOL_COLLECTION = "v1/storage/pools/"
 
 
-@click.group("storages", cls=ClickAliasedGroup)
+@click.group("storages", cls=aliases.ClickAliasedGroup)
 def storages_group():
     """Manage storage clusters, OST nodes and shared-capacity pool policies."""
 
 
-clusters_group = create_entity_group(
+clusters_group = base.create_entity_group(
     "storage cluster",
     c.STORAGE_CLUSTER_COLLECTION,
     {
@@ -75,7 +73,7 @@ clusters_group = create_entity_group(
 def clusters_show_cmd(ctx, uuid, output):
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     cluster = base_client.get_entity(client, c.STORAGE_CLUSTER_COLLECTION, uuid)
-    show_data({k: v for k, v in cluster.items() if k != "storage_pools"}, output)
+    table.show_data({k: v for k, v in cluster.items() if k != "storage_pools"}, output)
 
 
 clusters_group.add_command(clusters_show_cmd, aliases=["get", "g"])
@@ -91,7 +89,7 @@ def _filter_cluster(entities, kwargs):
     return [entity for entity in entities if entity["cluster"] == cluster["uuid"]]
 
 
-nodes_group = create_entity_group(
+nodes_group = base.create_entity_group(
     "storage node",
     NODE_COLLECTION,
     {
@@ -108,7 +106,7 @@ nodes_group = create_entity_group(
     required_fields=("cluster",),
     extra_options=[click.Option(["--cluster"], help="Filter by cluster name or UUID")],
 )
-pools_group = create_entity_group(
+pools_group = base.create_entity_group(
     "storage pool",
     POOL_COLLECTION,
     {
@@ -137,7 +135,7 @@ def _cluster_uuid(client, name):
 
 def _validate_uri(value, scheme):
     try:
-        parsed = urlparse(value)
+        parsed = parse.urlparse(value)
         if (
             parsed.scheme != scheme
             or not parsed.hostname
@@ -163,7 +161,7 @@ def _validate_uri(value, scheme):
 @click.option("--description", default="")
 @click.option("--host", default=None, help="Core address reachable from hypervisors")
 @click.option("--port", type=click.IntRange(1, 65535), default=None)
-@output_option
+@base.output_option
 @click.pass_context
 def clusters_add_cmd(
     ctx, storage_type, name, uuid, description, host, port, output="table"
@@ -171,7 +169,7 @@ def clusters_add_cmd(
     client = _client(ctx)
     clusters = base_client.list_entities(client, c.STORAGE_CLUSTER_COLLECTION)
     used_ports = {
-        urlparse(cluster["driver_spec"]["endpoint"]).port for cluster in clusters
+        parse.urlparse(cluster["driver_spec"]["endpoint"]).port for cluster in clusters
     }
     if any(cluster["name"] == name for cluster in clusters):
         raise click.ClickException(f"Cluster {name} already exists")
@@ -183,7 +181,7 @@ def clusters_add_cmd(
         )
     if port in used_ports:
         raise click.ClickException(f"MDS port {port} is already used")
-    host = host or urlparse(ctx.obj.auth_data["endpoint"]).hostname
+    host = host or parse.urlparse(ctx.obj.auth_data["endpoint"]).hostname
     if not host:
         raise click.ClickException(
             "Specify --host or a core API endpoint with a hostname"
@@ -201,14 +199,14 @@ def clusters_add_cmd(
             "driver_spec": {"kind": storage_type, "endpoint": endpoint},
         },
     )
-    show_resource(entity, output=output)
+    table.show_resource(entity, output=output)
 
 
 @clusters_group.command("update")
 @click.argument("identifier")
 @click.option("--name", default=None)
 @click.option("--description", default=None)
-@output_option
+@base.output_option
 @click.pass_context
 def clusters_update_cmd(ctx, identifier, name, description, output="table"):
     data = {
@@ -216,7 +214,7 @@ def clusters_update_cmd(ctx, identifier, name, description, output="table"):
         for key, value in {"name": name, "description": description}.items()
         if value is not None
     }
-    show_resource(
+    table.show_resource(
         base_client.update_entity(
             _client(ctx), c.STORAGE_CLUSTER_COLLECTION, identifier, data
         ),
@@ -247,7 +245,7 @@ def _detect_local_endpoint(
     A connected UDP socket never actually sends a packet; the OS still
     has to pick a source interface for it, which is what's read back.
     """
-    core_host = urlparse(core_endpoint).hostname
+    core_host = parse.urlparse(core_endpoint).hostname
     try:
         resolved = socket.gethostbyname(core_host)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -278,13 +276,13 @@ def _detect_local_endpoint(
 def init_cmd(ctx, storage_type, pool_agent_name, version):
     _require_local_privileges()
     add_sudo = not hyper_commands.is_root()
-    log = ClickLogger()
+    log = logger.ClickLogger()
     log.info("[1/3] Downloading and installing rawstor packages...")
     hyper_commands.install_rawstor_packages(
         ["librawstor", "rawstor-ost"], add_sudo, version=version
     )
     log.info("[2/3] Installing storage dependencies (this may take several minutes)...")
-    run_command(
+    run.run_command(
         [
             "env",
             "DEBIAN_FRONTEND=noninteractive",
@@ -327,8 +325,8 @@ def _storage_agent_uuid(agent, node_uuid, existing):
 def _prepare_local_storage_agent(ctx, agent=None, version=None):
     _require_local_privileges()
     agent = agent or hyper_commands.DEFAULT_AGENT_NAME
-    run_command(["modprobe", "zfs"], sudo=not hyper_commands.is_root())
-    core_host = urlparse(ctx.obj.auth_data["endpoint"]).hostname
+    run.run_command(["modprobe", "zfs"], sudo=not hyper_commands.is_root())
+    core_host = parse.urlparse(ctx.obj.auth_data["endpoint"]).hostname
     if not core_host:
         raise click.ClickException("Core API endpoint must contain a hostname")
     core_host = f"[{core_host}]" if ":" in core_host else core_host
@@ -374,7 +372,7 @@ def _prepare_local_storage_agent(ctx, agent=None, version=None):
         unit_path=target.unit_path,
         unit_name=target.unit_name,
     )
-    ClickLogger().info("Waiting for the local agent to register OST support...")
+    logger.ClickLogger().info("Waiting for the local agent to register OST support...")
     client = _client(ctx)
     deadline = time.monotonic() + 30
     while True:
@@ -460,7 +458,7 @@ def _select_local_storage_agent(client):
     help="dc/row/rack/server; outer levels may be omitted",
 )
 @click.option("--description", default="")
-@output_option
+@base.output_option
 @click.pass_context
 def nodes_add_cmd(
     ctx,
@@ -492,7 +490,7 @@ def nodes_add_cmd(
             host_agents.add(agent_entity["uuid"])
             nodes = base_client.list_entities(client, NODE_COLLECTION)
             used = {
-                urlparse("ost://" + n["driver_spec"]["bind_address"]).port
+                parse.urlparse("ost://" + n["driver_spec"]["bind_address"]).port
                 for n in nodes
                 if n.get("agent") in host_agents
                 and n.get("driver_spec", {}).get("bind_address")
@@ -526,7 +524,9 @@ def nodes_add_cmd(
         data["uuid"] = str(uuid)
     if location is not None:
         data["driver_spec"]["location"] = location
-    show_resource(base_client.add_entity(client, NODE_COLLECTION, data), output=output)
+    table.show_resource(
+        base_client.add_entity(client, NODE_COLLECTION, data), output=output
+    )
 
 
 @nodes_group.command("update")
@@ -536,7 +536,7 @@ def nodes_add_cmd(
 @click.option("--endpoint", default=None)
 @click.option("--bind", "bind_address", default=None)
 @click.option("--failure-domain-path", default=None)
-@output_option
+@base.output_option
 @click.pass_context
 def nodes_update_cmd(ctx, identifier, output="table", **kwargs):
     data = {key: value for key, value in kwargs.items() if value is not None}
@@ -556,7 +556,7 @@ def nodes_update_cmd(ctx, identifier, output="table", **kwargs):
         if "endpoint" in spec and "bind_address" not in spec:
             previous.pop("bind_address", None)
         data["driver_spec"] = {**previous, **spec}
-    show_resource(
+    table.show_resource(
         base_client.update_entity(client, NODE_COLLECTION, identifier, data),
         output=output,
     )
@@ -587,7 +587,7 @@ def _pool_options(f):
 @click.option("--name", required=True)
 @click.option("--uuid", type=click.UUID, default=None)
 @_pool_options
-@output_option
+@base.output_option
 @click.pass_context
 def pools_add_cmd(ctx, cluster, name, uuid, output="table", **kwargs):
     client = _client(ctx)
@@ -603,14 +603,16 @@ def pools_add_cmd(ctx, cluster, name, uuid, output="table", **kwargs):
         "kind": "rawstor",
         **{key: data.pop(key) for key in ("mirrors", "failure_domain") if key in data},
     }
-    show_resource(base_client.add_entity(client, POOL_COLLECTION, data), output=output)
+    table.show_resource(
+        base_client.add_entity(client, POOL_COLLECTION, data), output=output
+    )
 
 
 @pools_group.command("update")
 @click.argument("identifier")
 @click.option("--name", default=None)
 @_pool_options
-@output_option
+@base.output_option
 @click.pass_context
 def pools_update_cmd(ctx, identifier, output="table", **kwargs):
     data = {key: value for key, value in kwargs.items() if value is not None}
@@ -623,7 +625,7 @@ def pools_update_cmd(ctx, identifier, output="table", **kwargs):
             "driver_spec"
         ]
         data["driver_spec"] = {**previous, **spec}
-    show_resource(
+    table.show_resource(
         base_client.update_entity(client, POOL_COLLECTION, identifier, data),
         output=output,
     )

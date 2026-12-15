@@ -258,6 +258,7 @@ def test_bootstrap_passes_hypervisor_fields_to_spec(placement):
         mock.patch.object(commands.repo_fs, "FSRepoDriver"),
         mock.patch.object(commands, "_get_core_image_uri_from_manifest"),
         mock.patch.object(commands.subprocess, "call", return_value=0),
+        mock.patch.object(commands, "_require_local_hypervisor_provisioned"),
         mock.patch.object(commands.hv_commands, "local_agent_node_uuid"),
         mock.patch.object(commands.hv_commands, "generate_node_private_key_base64"),
         mock.patch.object(commands.stand_models, "Hypervisor", side_effect=capture),

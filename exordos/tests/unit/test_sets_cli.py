@@ -13,17 +13,17 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from unittest.mock import patch
+from unittest import mock
 import uuid as sys_uuid
 
 from click.testing import CliRunner
 
 from exordos.cmd.compute.sets import commands as sets_commands
-from exordos.common.cmd_context import ContextObject
+from exordos.common import cmd_context
 
 
-def _obj() -> ContextObject:
-    return ContextObject(
+def _obj() -> cmd_context.ContextObject:
+    return cmd_context.ContextObject(
         auth_data={"endpoint": "http://10.20.0.2/api/core"},
         cfg_path=None,
         developer_key_path=None,
@@ -40,8 +40,8 @@ class TestAddCmdDiskSpec:
     def test_tier_and_ephemeral_are_forwarded(self) -> None:
         runner = CliRunner()
         with (
-            patch.object(sets_commands.base_client, "get_user_api_client"),
-            patch.object(sets_commands.base_client, "add_entity") as add_mock,
+            mock.patch.object(sets_commands.base_client, "get_user_api_client"),
+            mock.patch.object(sets_commands.base_client, "add_entity") as add_mock,
         ):
             add_mock.return_value = {"status": "NEW"}
             result = runner.invoke(

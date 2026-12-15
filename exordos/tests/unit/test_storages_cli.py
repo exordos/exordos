@@ -13,9 +13,8 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
-from types import SimpleNamespace
-from unittest.mock import MagicMock
-from unittest.mock import patch
+import types
+from unittest import mock
 import uuid as sys_uuid
 
 from click.testing import CliRunner
@@ -31,7 +30,7 @@ def invoke(args, **kwargs):
     return CliRunner().invoke(
         storage.storages_group,
         args,
-        obj=SimpleNamespace(auth_data={"endpoint": "http://10.100.0.2/api/core"}),
+        obj=types.SimpleNamespace(auth_data={"endpoint": "http://10.100.0.2/api/core"}),
         **kwargs,
     )
 
@@ -39,24 +38,28 @@ def invoke(args, **kwargs):
 @pytest.fixture
 def api():
     with (
-        patch.object(
-            storage.base_client, "get_user_api_client", return_value=MagicMock()
+        mock.patch.object(
+            storage.base_client, "get_user_api_client", return_value=mock.MagicMock()
         ),
-        patch.object(storage.base_client, "list_entities", return_value=[]) as listing,
-        patch.object(
+        mock.patch.object(
+            storage.base_client, "list_entities", return_value=[]
+        ) as listing,
+        mock.patch.object(
             storage.base_client,
             "get_entity",
             return_value={"uuid": CLUSTER_UUID, "driver_spec": {"kind": "rawstor"}},
         ) as get,
-        patch.object(storage.base_client, "add_entity", return_value={}) as add,
-        patch.object(storage.base_client, "update_entity", return_value={}) as update,
-        patch.object(storage, "show_data"),
+        mock.patch.object(storage.base_client, "add_entity", return_value={}) as add,
+        mock.patch.object(
+            storage.base_client, "update_entity", return_value={}
+        ) as update,
+        mock.patch.object(storage.table, "show_data"),
     ):
-        yield SimpleNamespace(list=listing, get=get, add=add, update=update)
+        yield types.SimpleNamespace(list=listing, get=get, add=add, update=update)
 
 
 def test_first_cluster_creates_mds_without_local_installation(api):
-    with patch.object(storage, "run_command") as run:
+    with mock.patch.object(storage.run, "run_command") as run:
         result = invoke(["clusters", "add", "--type", "rawstor", "--name", "storage1"])
     assert result.exit_code == 0, result.output
     spec = api.add.call_args.args[2]["driver_spec"]
@@ -143,7 +146,7 @@ def test_nodes_init_prepares_agent_without_starting_an_ost(
             "capabilities": {"capabilities": ["hypervisor", "storage_node"]},
         },
     ]
-    target = SimpleNamespace(
+    target = types.SimpleNamespace(
         venv_path="/venv",
         exec_path="/venv/bin/agent",
         config_path="/agent.conf",
@@ -153,29 +156,35 @@ def test_nodes_init_prepares_agent_without_starting_an_ost(
         unit_name="agent.service",
     )
     with (
-        patch.object(storage, "_require_local_privileges"),
-        patch.object(storage.hyper_commands, "read_with_sudo", return_value=NODE_UUID),
-        patch.object(storage.time, "sleep"),
-        patch.object(storage.hyper_commands, "is_root", return_value=True),
-        patch.object(
+        mock.patch.object(storage, "_require_local_privileges"),
+        mock.patch.object(
+            storage.hyper_commands, "read_with_sudo", return_value=NODE_UUID
+        ),
+        mock.patch.object(storage.time, "sleep"),
+        mock.patch.object(storage.hyper_commands, "is_root", return_value=True),
+        mock.patch.object(
             storage.hyper_commands, "local_agent_node_uuid", return_value=NODE_UUID
         ),
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "resolve_agent_install_target", return_value=target
         ),
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "_read_existing_config", return_value=existing
         ),
-        patch.object(storage.hyper_commands, "install_rawstor_packages") as packages,
-        patch.object(storage.hyper_commands, "install_agent_venv") as venv,
-        patch.object(
+        mock.patch.object(
+            storage.hyper_commands, "install_rawstor_packages"
+        ) as packages,
+        mock.patch.object(storage.hyper_commands, "install_agent_venv") as venv,
+        mock.patch.object(
             storage.hyper_commands, "write_agent_config", return_value="/work/key"
         ) as config,
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "install_agent_systemd_unit"
         ) as agent_unit,
-        patch.object(storage.base_client, "register_agent_and_write_key") as register,
-        patch.object(storage, "run_command") as run,
+        mock.patch.object(
+            storage.base_client, "register_agent_and_write_key"
+        ) as register,
+        mock.patch.object(storage.run, "run_command") as run,
     ):
         result = invoke(
             ["nodes", "init", "--type", "rawstor", "--pool-agent-name", agent_name]
@@ -262,15 +271,15 @@ def test_nodes_add_allocates_the_next_port_on_the_same_host(api):
         ]
     )
     with (
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands,
             "_read_existing_config",
             return_value="[universal_agent]\nuuid=" + NODE_UUID,
         ),
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "local_agent_node_uuid", return_value=NODE_UUID
         ),
-        patch.object(
+        mock.patch.object(
             storage,
             "_detect_local_endpoint",
             side_effect=lambda core, port: f"ost://host:{port}",
@@ -362,13 +371,15 @@ def test_storage_groups_have_full_crud(group):
 
 def test_nodes_init_passes_version_to_package_and_agent_setup(api):
     with (
-        patch.object(storage, "_require_local_privileges"),
-        patch.object(storage.hyper_commands, "is_root", return_value=True),
-        patch.object(storage.hyper_commands, "install_rawstor_packages") as packages,
-        patch.object(
+        mock.patch.object(storage, "_require_local_privileges"),
+        mock.patch.object(storage.hyper_commands, "is_root", return_value=True),
+        mock.patch.object(
+            storage.hyper_commands, "install_rawstor_packages"
+        ) as packages,
+        mock.patch.object(
             storage, "_prepare_local_storage_agent", return_value=(NODE_UUID, NODE_UUID)
         ) as prepare,
-        patch.object(storage, "run_command") as run,
+        mock.patch.object(storage.run, "run_command") as run,
     ):
         result = invoke(["nodes", "init", "--type", "rawstor", "--version", "1.2.3"])
     assert result.exit_code == 0, result.output
@@ -403,10 +414,10 @@ def test_nodes_add_discovers_local_agent_and_endpoint(api):
         else []
     )
     with (
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "local_agent_node_uuid", return_value=NODE_UUID
         ),
-        patch.object(
+        mock.patch.object(
             storage, "_detect_local_endpoint", return_value="ost://10.0.0.1:7777"
         ) as detect,
     ):
@@ -431,9 +442,9 @@ def test_nodes_add_discovers_local_agent_and_endpoint(api):
 def test_nodes_add_selects_agent_by_name_without_local_setup(api):
     _agent(api)
     with (
-        patch.object(storage.hyper_commands, "_read_existing_config") as config,
-        patch.object(storage, "_prepare_local_storage_agent") as prepare,
-        patch.object(storage, "run_command") as run,
+        mock.patch.object(storage.hyper_commands, "_read_existing_config") as config,
+        mock.patch.object(storage, "_prepare_local_storage_agent") as prepare,
+        mock.patch.object(storage.run, "run_command") as run,
     ):
         result = invoke(
             [
@@ -461,7 +472,7 @@ def test_nodes_add_selects_agent_by_name_without_local_setup(api):
 
 def test_nodes_add_requires_endpoint_for_remote_agent(api):
     _agent(api)
-    with patch.object(
+    with mock.patch.object(
         storage.hyper_commands, "local_agent_node_uuid", return_value=CLUSTER_UUID
     ):
         result = invoke(
@@ -505,10 +516,10 @@ def test_nodes_add_discovers_storage_agents_on_local_host(api, count):
         },
     ]
     with (
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "local_agent_node_uuid", return_value=NODE_UUID
         ),
-        patch("questionary.select") as select,
+        mock.patch("questionary.select") as select,
     ):
         select.return_value.ask.return_value = candidates[-1] if count else None
         result = invoke(
@@ -550,10 +561,10 @@ def test_local_storage_agent_selection_can_be_cancelled(api):
         for _ in range(2)
     ]
     with (
-        patch.object(
+        mock.patch.object(
             storage.hyper_commands, "local_agent_node_uuid", return_value=NODE_UUID
         ),
-        patch("questionary.select") as select,
+        mock.patch("questionary.select") as select,
     ):
         select.return_value.ask.return_value = None
         result = invoke(
