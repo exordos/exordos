@@ -21,11 +21,10 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import base
 from exordos.cmd.network import common as net_common
-from exordos.cmd.network.networks.commands import read_spec
-from exordos.common.table import show_resource
+from exordos.cmd.network.networks import commands
+from exordos.common import table
 
 ENTITY = "subnet"
 ENTITY_COLLECTION = c.SUBNET_COLLECTION
@@ -44,7 +43,7 @@ FIELDS_MAP = {
     "DNS": lambda x: ", ".join(x.get("dns_servers") or []),
 }
 
-subnets_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+subnets_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 def _parse_router(spec: str) -> dict:
@@ -58,7 +57,7 @@ def _parse_router(spec: str) -> dict:
 
 
 @subnets_group.command("add", help="Add a new subnet to a network")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the subnet")
 @click.option("-n", "--name", type=str, required=True, help="Name of the subnet")
@@ -166,10 +165,10 @@ def subnet_add_cmd(
     if hypervisors:
         data["hypervisors"] = [str(ref) for ref in hypervisors]
     if gateway_file is not None:
-        data["gateway"] = read_spec(gateway_file)
+        data["gateway"] = commands.read_spec(gateway_file)
     if ip_range:
         data["ip_range"] = ip_range
-    show_resource(
+    table.show_resource(
         base_client.add_entity(client, ENTITY_COLLECTION, data), output=output
     )
 
@@ -177,7 +176,7 @@ def subnet_add_cmd(
 @subnets_group.command(
     "update", help="Update a subnet or attach an existing subnet to a logical network"
 )
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument("subnet")
 @click.option("--name", default=None)
@@ -196,8 +195,8 @@ def subnet_update_cmd(
     if hypervisors:
         data["hypervisors"] = [str(ref) for ref in hypervisors]
     if gateway_file is not None:
-        data["gateway"] = read_spec(gateway_file)
-    show_resource(
+        data["gateway"] = commands.read_spec(gateway_file)
+    table.show_resource(
         base_client.update_entity(client, ENTITY_COLLECTION, subnet, data),
         output=output,
     )

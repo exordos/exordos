@@ -19,9 +19,9 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
+from exordos.cmd import base
 from exordos.cmd.network import common as net_common
-from exordos.common.table import show_data
+from exordos.common import table
 
 ENTITY = "network_function"
 ENTITY_COLLECTION = c.NF_COLLECTION
@@ -33,7 +33,7 @@ FIELDS_MAP = {
     "Provenance": "provenance",
 }
 
-nfs_group = create_entity_group(
+nfs_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -104,6 +104,6 @@ def nf_set_cmd(
         config["lease_seconds"] = lease_seconds
     if config == (entity.get("config") or {}):
         raise click.ClickException("Nothing to change; pass at least one setting")
-    show_data(
+    table.show_data(
         base_client.update_entity(client, ENTITY_COLLECTION, nf, {"config": config})
     )

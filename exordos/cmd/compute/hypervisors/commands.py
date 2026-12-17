@@ -36,13 +36,13 @@ from exordos import logger
 from exordos import utils
 from exordos.clients import base_client
 from exordos.cmd import base
+from exordos.cmd.compute import cloud_credentials
+from exordos.cmd.compute import common as compute_common
+from exordos.cmd.network import common as net_common
+from exordos.cmd.network.networks import commands
 from exordos.common import crypto
 from exordos.common import run
 from exordos.common import table
-from exordos.cmd.compute import common as compute_common
-from exordos.cmd.network import common as net_common
-from exordos.cmd.compute import cloud_credentials
-from exordos.cmd.network.networks.commands import read_spec
 from exordos.infra.libvirt import libvirt
 
 run_command = run.run_command
@@ -243,7 +243,7 @@ def add_cmd(
     if driver_spec_file is not None:
         if driver_spec:
             raise click.UsageError("Use either --driver-spec or --driver-spec-file")
-        driver_spec = read_spec(driver_spec_file)
+        driver_spec = commands.read_spec(driver_spec_file)
     if kind is not None:
         if driver_spec.get("kind", kind) != kind:
             raise click.UsageError("Conflicting driver kinds")
@@ -287,7 +287,7 @@ def add_cmd(
     if project_id is not None:
         data["project_id"] = str(project_id)
     if network_defaults_file is not None:
-        data["network_defaults"] = read_spec(network_defaults_file)
+        data["network_defaults"] = commands.read_spec(network_defaults_file)
     if cloud:
         try:
             entity = base_client.add_entity(
@@ -388,7 +388,7 @@ def update_cmd(
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = {}
     if network_defaults_file is not None:
-        data["network_defaults"] = read_spec(network_defaults_file)
+        data["network_defaults"] = commands.read_spec(network_defaults_file)
     if site is not None:
         data["site"] = site
     if name is not None:

@@ -6,7 +6,7 @@
 
 from unittest import mock
 
-from click.testing import CliRunner
+from click import testing
 import pytest
 
 from exordos.cmd.compute.hypervisors import commands as hypervisors
@@ -25,7 +25,7 @@ def invoke(command, args, update=False):
             return_value={},
         ) as write,
     ):
-        result = CliRunner().invoke(command, args, obj=mock.Mock())
+        result = testing.CliRunner().invoke(command, args, obj=mock.Mock())
         assert result.exit_code == 0, result.output
         return write.call_args.args[-1]
 

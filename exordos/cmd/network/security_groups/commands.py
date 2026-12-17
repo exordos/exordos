@@ -22,12 +22,10 @@ import rich_click as click
 from exordos import constants as c
 from exordos import utils
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import base
 from exordos.cmd.network import bindings
 from exordos.cmd.network import common as net_common
-from exordos.common.table import show_data
-from exordos.common.table import show_resource
+from exordos.common import table
 
 ENTITY = "security_group"
 ENTITY_COLLECTION = c.SECURITY_GROUP_COLLECTION
@@ -40,7 +38,7 @@ FIELDS_MAP = {
     "Project": "project_id",
 }
 
-security_groups_group = create_entity_group(
+security_groups_group = base.create_entity_group(
     ENTITY,
     ENTITY_COLLECTION,
     FIELDS_MAP,
@@ -56,7 +54,7 @@ bindings.add_binding_commands(
 
 
 @security_groups_group.command("add", help="Add a new security group")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the group")
 @click.option("-n", "--name", type=str, required=True, help="Name of the group")
@@ -79,7 +77,7 @@ def security_group_add_cmd(
         "description": description,
         "project_id": str(project_id),
     }
-    show_resource(
+    table.show_resource(
         base_client.add_entity(client, ENTITY_COLLECTION, data), output=output
     )
 
@@ -93,7 +91,7 @@ def rule_add_cmd(ctx: click.Context, group: str, spec: str) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     rule = net_common.resolve_rule(client, net_common.parse_filter_rule(spec))
     entity = base_client.get_entity(client, ENTITY_COLLECTION, group)
-    show_data(
+    table.show_data(
         base_client.add_entity(
             client,
             c.SECURITY_GROUP_RULE_COLLECTION,
