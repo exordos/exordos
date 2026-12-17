@@ -7,13 +7,14 @@
 import json
 from unittest import mock
 
+from bazooka import client as bazooka_client
 from bazooka import exceptions
-from bazooka.client import SensitiveMicroserviceSession
-from click.testing import CliRunner
+from click import testing
+import pytest
 
 from exordos.clients import base_client
-from exordos.cmd.compute import compute_group
-from exordos.common.cmd_context import ContextObject
+from exordos.cmd import compute
+from exordos.common import cmd_context
 
 PROJECT = "11111111-1111-1111-1111-111111111111"
 BASE = [
@@ -31,11 +32,11 @@ BASE = [
 
 
 def invoke(args, input=None):
-    return CliRunner().invoke(
-        compute_group,
+    return testing.CliRunner().invoke(
+        compute.compute_group,
         args,
         input=input,
-        obj=ContextObject(
+        obj=cmd_context.ContextObject(
             auth_data={},
             cfg_path=None,
             developer_key_path=None,
@@ -319,7 +320,22 @@ def test_sensitive_api_client_masks_request_bodies():
     client = base_client.get_user_api_client(
         {"no_auth": True, "endpoint": "http://core"}, sensitive=True
     )
-    assert client._http_client.SESSION is SensitiveMicroserviceSession
+    assert issubclass(client._http_client.SESSION, bazooka_client.SensitiveMicroserviceSession)
+
+
+@pytest.mark.parametrize("duration", [None, 0.1])
+def test_sensitive_api_client_masks_response_bodies(duration, caplog):
+    client = base_client.get_user_api_client(
+        {"no_auth": True, "endpoint": "http://core"}, sensitive=True
+    )
+    session = client._http_client.SESSION(auth=None, verify_ssl=True)
+    response = mock.Mock(
+        url="http://core", status_code=200, reason="OK", text="private-sentinel"
+    )
+    with caplog.at_level("INFO"):
+        session._log_response(response, duration)
+    assert "200" in caplog.text
+    assert "private-sentinel" not in caplog.text
 
 
 @mock.patch("exordos.cmd.compute.hypervisors.commands.base_client")
