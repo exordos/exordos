@@ -57,6 +57,13 @@ build:
         - path: templates/my-template.yaml
 ```
 
+### Optional images
+
+An empty format string skips the image and omits it from the manifest
+template's `images` dictionary. Use `format: "GEN_IMG_FORMAT_EXTRA="` to skip
+an image by default and run `GEN_IMG_FORMAT_EXTRA=raw,zst exordos build .`
+to include it. Omitting `format` still selects `raw`.
+
 ### Building from a custom image URL
 
 Use the `exordos_custom` profile to build an element from an existing disk
