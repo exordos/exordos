@@ -59,10 +59,10 @@ build:
 
 ### Optional images
 
-Set `enabled_if_env: BUILD_EXTRA` on an entry in `images` to build it only
-when you run `BUILD_EXTRA=true exordos build .`. If the variable is unset
-or has any other value, the builder skips the image and omits it from the
-manifest template's `images` dictionary. Entries without this option always build.
+An empty format string skips the image and omits it from the manifest
+template's `images` dictionary. Use `format: "GEN_IMG_FORMAT_EXTRA="` to skip
+an image by default and run `GEN_IMG_FORMAT_EXTRA=raw,zst exordos build .`
+to include it. Omitting `format` still selects `raw`.
 
 ### Building from a custom image URL
 
