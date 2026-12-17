@@ -57,6 +57,18 @@ def test_optional_image_is_filtered_before_format_resolution(
     assert [image.name for image in element.images] == expected
 
 
+def test_build_element_skips_disabled_image_without_manifest(
+    simple_builder, tmp_path, monkeypatch
+):
+    monkeypatch.delenv("BUILD_EXTRA", raising=False)
+    element = base.Element.from_config(
+        {"images": [{"script": "extra.sh", "enabled_if_env": "BUILD_EXTRA"}]},
+        tmp_path,
+    )
+    assert simple_builder.build_element(element, tmp_path) is None
+    simple_builder._image_builder.run.assert_not_called()
+
+
 class TestBuilder:
     def test_fetch_dependency(
         self, simple_builder: builder_module.SimpleBuilder

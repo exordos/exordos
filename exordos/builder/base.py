@@ -221,7 +221,7 @@ class Element:
             name = ", ".join([f"{i.profile}" for i in self.images])
             return f"<Element images={name}>"
 
-        return f"<Element {str(self)}>"
+        return "<Element images=[]>"
 
     def name(self, exordos_dir: pathlib.Path) -> str | None:
         with open(exordos_dir / self.manifest, "r") as f:
