@@ -8,13 +8,11 @@ import contextlib
 from unittest import mock
 import uuid as sys_uuid
 
-from click.testing import CliRunner
+from click import testing
 
 from exordos.cmd.compute import common as compute_common
 from exordos.cmd.compute.hypervisors import commands as hv
-from exordos.tests.unit.test_hypervisors_cli import _FAKE_AGENT_TARGET
-from exordos.tests.unit.test_hypervisors_cli import _obj
-from exordos.tests.unit.test_hypervisors_cli import _patch_common_init_deps
+from exordos.tests.unit import test_hypervisors_cli
 
 NODE = "44444444-4444-4444-4444-444444444444"
 PROJECT = "11111111-1111-1111-1111-111111111111"
@@ -43,7 +41,7 @@ def _init(args, pools, existing_config=AGENT_CONF, root=True, extra=()):
     """Run `init` with every host and API step mocked; return the mocks."""
     mocks = {}
     with contextlib.ExitStack() as stack:
-        stack.enter_context(_patch_common_init_deps())
+        stack.enter_context(test_hypervisors_cli._patch_common_init_deps())
 
         def patch(name, target=hv, **kwargs):
             mocks[name] = stack.enter_context(mock.patch.object(target, name, **kwargs))
@@ -56,7 +54,7 @@ def _init(args, pools, existing_config=AGENT_CONF, root=True, extra=()):
         patch("register_agent_cmd")
         patch("_serve_pool_overlay")
         patch("local_agent_node_uuid", return_value=NODE)
-        patch("resolve_agent_install_target", return_value=_FAKE_AGENT_TARGET)
+        patch("resolve_agent_install_target", return_value=test_hypervisors_cli._FAKE_AGENT_TARGET)
         patch("_read_existing_config", return_value=existing_config)
         patch("write_root_owned_file")
         patch("run_command", return_value=mock.Mock(returncode=0))
@@ -71,10 +69,10 @@ def _init(args, pools, existing_config=AGENT_CONF, root=True, extra=()):
         )
         for name, kwargs in extra:
             patch(name, **kwargs)
-        result = CliRunner().invoke(
+        result = testing.CliRunner().invoke(
             hv.init_cmd,
             args,
-            obj=_obj(auth_data={"endpoint": "http://10.20.0.2/api/core"}),
+            obj=test_hypervisors_cli._obj(auth_data={"endpoint": "http://10.20.0.2/api/core"}),
         )
     return result, mocks
 
@@ -149,10 +147,10 @@ def test_init_cmd_sdn_on_this_hosts_pool_extends_its_agent():
     m["register_agent_cmd"].assert_not_called()
     m["_install_sdn_agent"].assert_not_called()
     m["_pip_install_sdk"].assert_called_once_with(
-        _FAKE_AGENT_TARGET.venv_path, "gcl-sdk"
+        test_hypervisors_cli._FAKE_AGENT_TARGET.venv_path, "gcl-sdk"
     )
     content, path = m["write_root_owned_file"].call_args.args[:2]
-    assert path == _FAKE_AGENT_TARGET.config_path
+    assert path == test_hypervisors_cli._FAKE_AGENT_TARGET.config_path
     parser = configparser.ConfigParser()
     parser.read_string(content)
     drivers = parser.get("universal_agent", "caps_drivers")

@@ -21,10 +21,10 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import base
 from exordos.cmd.network import common as net_common
-from exordos.common.table import show_resource
+from exordos.cmd.network.networks import commands
+from exordos.common import table
 
 ENTITY = "subnet"
 ENTITY_COLLECTION = c.SUBNET_COLLECTION
@@ -43,7 +43,7 @@ FIELDS_MAP = {
     "DNS": lambda x: ", ".join(x.get("dns_servers") or []),
 }
 
-subnets_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+subnets_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 def _parse_router(spec: str) -> dict:
@@ -57,7 +57,7 @@ def _parse_router(spec: str) -> dict:
 
 
 @subnets_group.command("add", help="Add a new subnet to a network")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the subnet")
 @click.option("-n", "--name", type=str, required=True, help="Name of the subnet")
@@ -70,7 +70,23 @@ def _parse_router(spec: str) -> dict:
     required=True,
     help="Network the subnet belongs to (UUID or name)",
 )
-@click.option("-c", "--cidr", type=str, required=True, help="CIDR, e.g. 10.100.0.0/24")
+@click.option(
+    "-c",
+    "--cidr",
+    type=str,
+    default=None,
+    help="CIDR; logical networks allocate /23 when omitted",
+)
+@click.option(
+    "--hypervisor",
+    "hypervisors",
+    type=click.UUID,
+    multiple=True,
+    help="Placement hypervisor UUID (repeatable for local SDN)",
+)
+@click.option(
+    "--gateway-file", type=click.File("r"), default=None, help="JSON gateway overrides"
+)
 @click.option(
     "--dhcp/--no-dhcp",
     default=True,
@@ -128,6 +144,8 @@ def subnet_add_cmd(
     pool_only: bool,
     shared_pool: bool,
     output: str = "table",
+    hypervisors=(),
+    gateway_file=None,
 ) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     data = {
@@ -136,15 +154,49 @@ def subnet_add_cmd(
         "description": description,
         "project_id": str(project_id),
         "network": net_common.resolve(client, c.NETWORK_COLLECTION, network),
-        "cidr": cidr,
         "dhcp": dhcp,
         "routers": [_parse_router(r) for r in router_specs],
         "dns_servers": list(dns_servers),
         "placeable": not pool_only,
         "shared_pool": shared_pool,
     }
+    if cidr is not None:
+        data["cidr"] = cidr
+    if hypervisors:
+        data["hypervisors"] = [str(ref) for ref in hypervisors]
+    if gateway_file is not None:
+        data["gateway"] = commands.read_spec(gateway_file)
     if ip_range:
         data["ip_range"] = ip_range
-    show_resource(
+    table.show_resource(
         base_client.add_entity(client, ENTITY_COLLECTION, data), output=output
+    )
+
+
+@subnets_group.command(
+    "update", help="Update a subnet or attach an existing subnet to a logical network"
+)
+@base.output_option
+@click.pass_context
+@click.argument("subnet")
+@click.option("--name", default=None)
+@click.option("--network", default=None)
+@click.option("--hypervisor", "hypervisors", type=click.UUID, multiple=True)
+@click.option("--gateway-file", type=click.File("r"), default=None)
+def subnet_update_cmd(
+    ctx, subnet, name, network, hypervisors, gateway_file, output="table"
+):
+    client = base_client.get_user_api_client(ctx.obj.auth_data)
+    data = {}
+    if name is not None:
+        data["name"] = name
+    if network is not None:
+        data["network"] = net_common.resolve(client, c.NETWORK_COLLECTION, network)
+    if hypervisors:
+        data["hypervisors"] = [str(ref) for ref in hypervisors]
+    if gateway_file is not None:
+        data["gateway"] = commands.read_spec(gateway_file)
+    table.show_resource(
+        base_client.update_entity(client, ENTITY_COLLECTION, subnet, data),
+        output=output,
     )

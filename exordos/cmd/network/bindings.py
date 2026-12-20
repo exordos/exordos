@@ -22,7 +22,7 @@ import rich_click as click
 from exordos import constants as c
 from exordos.clients import base_client
 from exordos.cmd.network import common as net_common
-from exordos.common.table import show_data
+from exordos.common import table
 
 
 def add_binding_commands(
@@ -36,7 +36,7 @@ def add_binding_commands(
         client = base_client.get_user_api_client(ctx.obj.auth_data)
         entity = base_client.get_entity(client, c.PORT_COLLECTION, port)
         group_uuid = net_common.resolve(client, group_collection, group_ref)
-        show_data(
+        table.show_data(
             base_client.add_entity(
                 client,
                 collection,

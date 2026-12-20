@@ -19,6 +19,7 @@ import typing as tp
 import uuid as sys_uuid
 
 import bazooka
+from bazooka import client as _bazooka_client
 from bazooka import exceptions as bazooka_exc
 import certifi
 import rich_click as click
@@ -35,12 +36,20 @@ CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 10
 
 
+class _SensitiveSession(_bazooka_client.SensitiveMicroserviceSession):
+    def _log_response(self, response, request_time=None):
+        self.get_logger().info("Response status %s", response.status_code)
+
+
 def get_user_api_client(
     auth_data: dict,
     timeout: tp.Tuple[int, int] | None = None,
+    sensitive: bool = False,
 ) -> http_client.CollectionBaseClient:
+    options = {"session": _SensitiveSession} if sensitive else {}
     bazooka_client = bazooka.Client(
         default_timeout=timeout or (CONNECT_TIMEOUT, READ_TIMEOUT),
+        **options,
     )
     if auth_data.get("no_auth"):
         auth = None
