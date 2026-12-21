@@ -6,9 +6,9 @@ Deploy a built element to a realm. The element must already be built (`exordos b
 ## Usage
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos deploy [OPTIONS]                                                                                                                                                                                                                                                                           
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos deploy [OPTIONS]
+
 ```
 
 ## Options
@@ -83,7 +83,7 @@ Deploy a built element to a realm. The element must already be built (`exordos b
 
 * `exordosctl_cfg_file`:
     * Type: text
-    * Default: `/home/user/.exordos/exordosctl.yaml`
+    * Default: `/home/gmelikov/.exordos/exordosctl.yaml`
     * Usage: `-c
 --exordosctl-cfg-file`
 
@@ -113,11 +113,11 @@ Deploy a built element to a realm. The element must already be built (`exordos b
 ## CLI Help
 
 ```console
-                                                                                                                                                                                                                                                                                                           
- Usage: exordos deploy [OPTIONS]                                                                                                                                                                                                                                                                           
-                                                                                                                                                                                                                                                                                                           
- Deploy a built element to a realm. The element must already be built (`exordos build`). With no --repository, the local build output is served in-process and installed directly -- no push needed. With --repository, the build is pushed first, exactly like `exordos push`, then installed.            
-                                                                                                                                                                                                                                                                                                           
+
+ Usage: exordos deploy [OPTIONS]
+
+ Deploy a built element to a realm. The element must already be built (`exordos build`). With no --repository, the local build output is served in-process and installed directly -- no push needed. With --repository, the build is pushed first, exactly like `exordos push`, then installed.
+
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ --element-dir          -e  PATH                         Directory where element artifacts are stored (output of `exordos build`)                                                                                                                                                                        │
 │ --repository           -t  TEXT                         Repository name (key from the `repositories` section in ~/.exordos/exordosctl.yaml). Selects push mode: push the build to this repository first, then install. If omitted, local mode is used instead (no push).                                │
