@@ -173,14 +173,16 @@ def edit_caps_drivers(content: str, driver: str, *, add: bool) -> str | None:
     sections, credentials) stays byte-for-byte.
     """
     lines = content.splitlines(keepends=True)
-    for start, line in enumerate(lines):
+    for index, line in enumerate(lines):
         if re.match(r"\s*caps_drivers\s*=", line):
+            start = index
             break
     else:
         if not add:
             return None
-        for start, line in enumerate(lines):
+        for index, line in enumerate(lines):
             if line.strip() == "[universal_agent]":
+                start = index
                 break
         else:
             raise ValueError("no [universal_agent] section to add a driver to")

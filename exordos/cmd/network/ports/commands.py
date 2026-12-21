@@ -21,10 +21,9 @@ import rich_click as click
 
 from exordos import constants as c
 from exordos.clients import base_client
-from exordos.cmd.base import create_entity_group
-from exordos.cmd.base import output_option
+from exordos.cmd import base
 from exordos.cmd.network import common as net_common
-from exordos.common.table import show_resource
+from exordos.common import table
 
 ENTITY = "port"
 ENTITY_COLLECTION = c.PORT_COLLECTION
@@ -40,7 +39,7 @@ FIELDS_MAP = {
     "Status": "status",
 }
 
-ports_group = create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
+ports_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
 
 
 def _port_options(f):
@@ -58,7 +57,7 @@ def _port_options(f):
 
 
 @ports_group.command("add", help="Add a port (a NIC on a subnet) to a node")
-@output_option
+@base.output_option
 @click.pass_context
 @click.option("-u", "--uuid", type=click.UUID, default=None, help="UUID of the port")
 @click.option("-n", "--name", type=str, default=None, help="Name (also its DNS name)")
@@ -97,13 +96,13 @@ def port_add_cmd(
         "port_security": port_security,
         **{key: value for key, value in settings.items() if value is not None},
     }
-    show_resource(
+    table.show_resource(
         base_client.add_entity(client, ENTITY_COLLECTION, data), output=output
     )
 
 
 @ports_group.command("update", help="Update a port's requested addresses and toggles")
-@output_option
+@base.output_option
 @click.pass_context
 @click.argument("port", type=str)
 @click.option(
@@ -119,6 +118,6 @@ def port_update_cmd(
     if not data:
         raise click.ClickException("Nothing to change; pass at least one setting")
     client = base_client.get_user_api_client(ctx.obj.auth_data)
-    show_resource(
+    table.show_resource(
         base_client.update_entity(client, ENTITY_COLLECTION, port, data), output=output
     )

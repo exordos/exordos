@@ -35,11 +35,11 @@ from exordos import logger
 from exordos import utils
 from exordos.clients import base_client
 from exordos.cmd import base
+from exordos.cmd.compute import common as compute_common
+from exordos.cmd.network import common as net_common
 from exordos.common import crypto
 from exordos.common import run
 from exordos.common import table
-from exordos.cmd.compute import common as compute_common
-from exordos.cmd.network import common as net_common
 from exordos.infra.libvirt import libvirt
 
 run_command = run.run_command
