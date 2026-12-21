@@ -69,11 +69,6 @@ networks_group = base.create_entity_group(ENTITY, ENTITY_COLLECTION, FIELDS_MAP)
     default=None,
     help="JSON driver specification for a local network",
 )
-@click.option(
-    "--cidr",
-    default=None,
-    help="Logical network address pool; subnets allocate /23 blocks",
-)
 @click.option("--connectivity", type=click.Choice(["auto", "openvpn"]), default=None)
 def network_add_cmd(
     ctx: click.Context,
@@ -85,7 +80,6 @@ def network_add_cmd(
     access: str,
     output: str = "table",
     driver_spec_file=None,
-    cidr=None,
     connectivity=None,
 ) -> None:
     client = base_client.get_user_api_client(ctx.obj.auth_data)
@@ -93,12 +87,6 @@ def network_add_cmd(
     driver_spec: dict = {"driver": "ovs_evpn"}
     if mtu is not None:
         driver_spec["mtu"] = mtu
-    if cidr is not None and (mtu is not None or driver_spec_file is not None):
-        raise click.UsageError(
-            "A logical network uses --cidr without a local driver specification"
-        )
-    if connectivity is not None and cidr is None:
-        raise click.UsageError("--connectivity requires --cidr")
     if driver_spec_file is not None:
         if mtu is not None:
             raise click.UsageError(
@@ -113,11 +101,8 @@ def network_add_cmd(
         "driver_spec": driver_spec,
         "access": access,
     }
-    if cidr is not None:
-        data.pop("driver_spec")
-        data["cidr"] = cidr
-        if connectivity is not None:
-            data["connectivity"] = {"driver": connectivity}
+    if connectivity is not None:
+        data["connectivity"] = {"driver": connectivity}
     table.show_resource(
         base_client.add_entity(client, ENTITY_COLLECTION, data), output=output
     )

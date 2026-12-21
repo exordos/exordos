@@ -74,13 +74,6 @@ Add a new network
 
   JSON driver specification for a local network
 
-* `cidr`:
-    * Type: text
-    * Default: `none`
-    * Usage: `--cidr`
-
-  Logical network address pool; subnets allocate /23 blocks
-
 * `connectivity`:
     * Type: choice
     * Default: `none`

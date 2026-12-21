@@ -1,7 +1,7 @@
 
 # exordos_network_subnets_update
 
-Update a subnet or attach an existing subnet to a logical network
+Update a subnet name or gateway settings
 
 ## Usage
 
@@ -22,16 +22,6 @@ Update a subnet or attach an existing subnet to a logical network
     * Type: text
     * Default: `none`
     * Usage: `--name`
-
-* `network`:
-    * Type: text
-    * Default: `none`
-    * Usage: `--network`
-
-* `hypervisors`:
-    * Type: uuid
-    * Default: `sentinel.unset`
-    * Usage: `--hypervisor`
 
 * `gateway_file`:
     * Type: filename

@@ -108,7 +108,7 @@ def test_network_update_sends_the_complete_driver_spec(tmp_path):
     assert update.call_args.args[3]["driver_spec"]["driver"] == "ovs_evpn"
 
 
-def test_logical_network_uses_address_pool_without_inline_sites():
+def test_network_connectivity_without_address_pool():
     add, _ = _run(
         networks_commands.network_add_cmd,
         [
@@ -116,34 +116,34 @@ def test_logical_network_uses_address_pool_without_inline_sites():
             "application",
             "-p",
             PROJECT,
-            "--cidr",
-            "10.80.0.0/16",
             "--connectivity",
             "auto",
         ],
     )
     data = add.call_args.args[2]
-    assert data["cidr"] == "10.80.0.0/16"
+    assert "cidr" not in data
     assert data["connectivity"] == {"driver": "auto"}
-    assert "driver_spec" not in data
+    assert data["driver_spec"] == {"driver": "ovs_evpn"}
 
 
-def test_subnet_placement_sends_hypervisor_uuids_and_omits_cidr():
+def test_subnet_placement_sends_connection_and_cidr():
     add, _ = _run(
         subnets_commands.subnet_add_cmd,
-        ["-n", "cloud", "-p", PROJECT, "-N", SUBNET, "--hypervisor", NODE],
+        ["-n", "cloud", "-p", PROJECT, "-N", SUBNET, "--connection", NODE, "-c", "10.2.0.0/24"],
     )
     data = add.call_args.args[2]
-    assert data["hypervisors"] == [NODE]
-    assert "cidr" not in data
+    assert data["connection"] == NODE
+    assert data["cidr"] == "10.2.0.0/24"
+    assert "routers" not in data
+    assert "dns_servers" not in data
 
 
-def test_subnet_import_sends_network_and_hypervisor_references():
-    _, update = _run(
-        subnets_commands.subnet_update_cmd,
-        [SUBNET, "--network", PROJECT, "--hypervisor", NODE],
+def test_local_subnet_omits_connection():
+    add, _ = _run(
+        subnets_commands.subnet_add_cmd,
+        ["-n", "local", "-p", PROJECT, "-N", SUBNET, "-c", "10.2.0.0/24"],
     )
-    assert update.call_args.args[3] == {"network": PROJECT, "hypervisors": [NODE]}
+    assert "connection" not in add.call_args.args[2]
 
 
 def test_network_driver_file_rejects_non_object(tmp_path):

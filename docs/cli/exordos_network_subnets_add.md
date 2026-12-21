@@ -61,20 +61,20 @@ Add a new subnet to a network
 
   Network the subnet belongs to (UUID or name)
 
-* `cidr`:
+* `cidr` (REQUIRED):
     * Type: text
-    * Default: `none`
+    * Default: `sentinel.unset`
     * Usage: `-c
 --cidr`
 
-  CIDR; logical networks allocate /23 when omitted
+  IPv4 subnet CIDR
 
-* `hypervisors`:
+* `connection`:
     * Type: uuid
     * Default: `sentinel.unset`
-    * Usage: `--hypervisor`
+    * Usage: `--connection`
 
-  Placement hypervisor UUID (repeatable for local SDN)
+  Cloud connection UUID. Omit for local placement.
 
 * `gateway_file`:
     * Type: filename
