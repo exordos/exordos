@@ -633,3 +633,15 @@ def test_cluster_add_defaults_to_no_managed_nodes(api):
     payload = api.add.call_args.args[2]
     assert payload["nodes"] == 0 and payload["size"] == 10
     assert "cpu" not in payload and "ram" not in payload
+
+
+@pytest.mark.parametrize(
+    "changes", [{"nodes": 3, "size": 20}, {"cpu": 4, "ram": 4096}, {"name": "new"}]
+)
+def test_clusters_update_sends_only_supplied_fields(api, changes):
+    args = ["clusters", "update", CLUSTER_UUID]
+    for key, value in changes.items():
+        args.extend([f"--{key}", str(value)])
+    result = invoke(args)
+    assert result.exit_code == 0, result.output
+    assert api.update.call_args.args[3] == changes

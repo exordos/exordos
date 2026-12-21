@@ -28,6 +28,34 @@ None
     * Default: `none`
     * Usage: `--description`
 
+* `nodes`:
+    * Type: integer range
+    * Default: `sentinel.unset`
+    * Usage: `--nodes`
+
+  Increase the managed OST VM count
+
+* `size`:
+    * Type: integer range
+    * Default: `sentinel.unset`
+    * Usage: `--size`
+
+  Grow each OST data disk to this size in GiB
+
+* `cpu`:
+    * Type: integer range
+    * Default: `sentinel.unset`
+    * Usage: `--cpu`
+
+  vCPUs per OST VM
+
+* `ram`:
+    * Type: integer range
+    * Default: `sentinel.unset`
+    * Usage: `--ram`
+
+  RAM per OST VM in MiB
+
 * `output`:
     * Type: choice
     * Default: `table`

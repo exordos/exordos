@@ -246,14 +246,20 @@ def clusters_add_cmd(
 @click.argument("identifier")
 @click.option("--name", default=None)
 @click.option("--description", default=None)
+@click.option(
+    "--nodes", type=click.IntRange(min=0), help="Increase the managed OST VM count"
+)
+@click.option(
+    "--size",
+    type=click.IntRange(min=1),
+    help="Grow each OST data disk to this size in GiB",
+)
+@click.option("--cpu", type=click.IntRange(1, 4096), help="vCPUs per OST VM")
+@click.option("--ram", type=click.IntRange(min=1), help="RAM per OST VM in MiB")
 @base.output_option
 @click.pass_context
-def clusters_update_cmd(ctx, identifier, name, description, output="table"):
-    data = {
-        key: value
-        for key, value in {"name": name, "description": description}.items()
-        if value is not None
-    }
+def clusters_update_cmd(ctx, identifier, output="table", **kwargs):
+    data = {key: value for key, value in kwargs.items() if value is not None}
     table.show_resource(
         base_client.update_entity(
             _client(ctx), c.STORAGE_CLUSTER_COLLECTION, identifier, data
