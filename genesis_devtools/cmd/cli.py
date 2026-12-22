@@ -22,6 +22,7 @@ import typing as tp
 import tempfile
 import ipaddress
 import fnmatch
+from contextlib import nullcontext
 
 import yaml
 import click
@@ -31,6 +32,9 @@ import genesis_devtools.constants as c
 from genesis_devtools import utils
 from genesis_devtools.backup import base as backup_base
 from genesis_devtools.backup import local as backup_local
+from genesis_devtools.backup import s3 as backup_s3
+from genesis_devtools.backup import zfs as backup_zfs
+from genesis_devtools.backup import qcow as backup_qcow
 from genesis_devtools.logger import ClickLogger
 from genesis_devtools.repo import base as base_repo
 from genesis_devtools.repo import utils as repo_utils
@@ -644,7 +648,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     "--config",
     default=None,
     type=click.Path(),
-    help="Path to the backuper configuration file",
+    help="Path to the YAML file for the backup driver, schedule, and rotation",
 )
 @click.option(
     "-n",
@@ -700,7 +704,12 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     "--compress",
     show_default=True,
     is_flag=True,
-    help="Compress the backup.",
+    help="Compress the local backup with gzip.",
+)
+@click.option(
+    "--compression",
+    type=click.Choice(["gzip", "zstd"]),
+    help="Create a local archive using gzip or zstd (implies --compress).",
 )
 @click.option(
     "-e",
@@ -708,7 +717,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     show_default=True,
     is_flag=True,
     help=(
-        "Encrypt the backup. Works only with the compress flag. "
+        "Encrypt the local archive after compression, or individual files otherwise. "
         "Use environment variable to specify the encryption key "
         "and the initialization vector: "
         "GEN_DEV_BACKUP_KEY and GEN_DEV_BACKUP_IV"
@@ -730,7 +739,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     "-r",
     "--rotate",
     default=5,
-    type=int,
+    type=click.IntRange(min=0),
     show_default=True,
     help=(
         "Maximum number of backups to keep. The oldest backups are deleted. "
@@ -744,7 +753,9 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     multiple=True,
     help="Name or pattern of libvirt domains to exclude from backup",
 )
+@click.pass_context
 def backup_cmd(
+    ctx: click.Context,
     config: str | None,
     name: tp.List[str] | None,
     exclude_name: tp.List[str] | None,
@@ -757,25 +768,106 @@ def backup_cmd(
     encrypt: bool,
     min_free_space: int,
     rotate: int,
+    compression: str | None = None,
 ) -> None:
-    period = c.BackupPeriod(period)
-    if offset:
-        offset = c.BackupPeriod(offset)
-
-    # Forbid using both include and exclude options
     if name and exclude_name:
         raise click.UsageError(
             "Cannot specify both --name and --no/--exclude-name options at the same time."
         )
 
-    # Default local backuper if no config is provided
-    if config is None:
+    profile = None
+    settings = {}
+    if config is not None:
+        try:
+            with open(config, encoding="utf-8") as config_file:
+                profile = yaml.safe_load(config_file)
+        except (UnicodeError, yaml.YAMLError) as error:
+            raise click.UsageError(f"Invalid YAML in {config}") from error
+        except OSError as error:
+            raise click.ClickException(f"Cannot read {config}: {error.strerror}") from error
+        if not isinstance(profile, dict):
+            raise click.UsageError("Backup configuration must be a mapping")
+        settings = profile.get("backup", {})
+        if not isinstance(settings, dict):
+            raise click.UsageError("The backup section must be a mapping")
+        if settings.keys() - {"period", "start", "rotate", "compression", "encrypt"}:
+            raise click.UsageError(
+                "The backup section accepts period, start, rotate, compression, and encrypt"
+            )
+
+    if compression is None and not compress:
+        compression = settings.get("compression")
+    if compression is not None and compression not in ("gzip", "zstd"):
+        raise click.UsageError("backup.compression must be gzip or zstd")
+    if not encrypt:
+        encrypt = settings.get("encrypt", False)
+        if not isinstance(encrypt, bool):
+            raise click.UsageError("backup.encrypt must be true or false")
+
+    if ctx.get_parameter_source("period") is click.core.ParameterSource.DEFAULT:
+        period = settings.get("period", period)
+        if not isinstance(period, str) or period not in [
+            p.value for p in c.BackupPeriod
+        ]:
+            raise click.UsageError("Invalid backup.period in YAML")
+    if (
+        ctx.get_parameter_source("start") is click.core.ParameterSource.DEFAULT
+        and "start" in settings
+    ):
+        start_value = settings["start"]
+        if not isinstance(start_value, str):
+            raise click.UsageError("backup.start must be a quoted HH:MM:SS string")
+        start = _start_validation_type(start_value)
+    rotate_source = ctx.get_parameter_source("rotate")
+    rotate_is_default = rotate_source is click.core.ParameterSource.DEFAULT
+    if rotate_is_default:
+        rotate = settings.get("rotate", rotate)
+        if type(rotate) is not int or rotate < 0:
+            raise click.UsageError("backup.rotate must be a non-negative integer")
+
+    period = c.BackupPeriod(period)
+    offset = c.BackupPeriod(offset) if offset else None
+    if start is not None:
+        if offset is not None:
+            raise click.UsageError(
+                "Options '--start' and '--offset' cannot be used together."
+            )
+        if period.timeout < c.BackupPeriod.D1.timeout:
+            raise click.UsageError(
+                "'--start' requires the period to be at least 1 day (1d)."
+            )
+
+    if profile is None:
         backuper = backup_local.LocalQcowBackuper(
             backup_dir=backup_dir,
             min_free_disk_space_gb=min_free_space,
         )
     else:
-        backuper = utils.load_driver(config)
+        try:
+            backuper = utils.load_driver(profile)
+        except (TypeError, ValueError, RuntimeError) as error:
+            raise click.UsageError(
+                f"Invalid backup driver configuration: {error}"
+            ) from error
+
+    archive_options = {}
+    if compression is not None:
+        if isinstance(backuper, (backup_s3.S3ZFSBackuper, backup_s3.S3QcowBackuper)):
+            raise click.UsageError("--compression requires a local backup driver")
+        if compression == "zstd" and not (shutil.which("tar") and shutil.which("zstd")):
+            raise click.UsageError("Zstandard compression requires tar and zstd")
+        compress = True
+        archive_options["compression"] = compression
+
+    is_zfs = isinstance(backuper, backup_zfs.AbstractZfsBackuper)
+    is_qcow = isinstance(backuper, backup_qcow.AbstractQcowBackuper)
+    managed = is_zfs or is_qcow
+    if (
+        isinstance(backuper, backup_s3.S3ZFSBackuper)
+        and rotate_is_default
+        and "rotate" not in settings
+    ):
+        rotate = 0
 
     # Need to specify encryption key and initialization vector via
     # environment variables.
@@ -797,12 +889,40 @@ def backup_cmd(
     else:
         encryption = None
 
-    # Do a single backup and exit
+    def run_backup(domains: list[str]) -> None:
+        lock = backup_base.backup_lock() if managed else nullcontext()
+        with lock:
+            try:
+                result = backuper.backup(
+                    domains, compress, encryption, **archive_options
+                )
+                if is_zfs and result is False:
+                    raise click.ClickException("ZFS backup did not complete")
+            except Exception as error:
+                if oneshot or not managed:
+                    raise
+                click.echo(f"Backup cycle failed: {error}", err=True)
+                if is_qcow:
+                    return
+
+            if not oneshot:
+                try:
+                    backuper.rotate(rotate)
+                except Exception as error:
+                    if not managed:
+                        raise
+                    click.echo(f"Backup rotation failed: {error}", err=True)
+
     if oneshot:
-        domains = _domains_for_backup(
-            name, exclude_name, raise_on_domain_absence=True
-        )
-        backuper.backup(domains, compress, encryption)
+        domains = _domains_for_backup(name, exclude_name, raise_on_domain_absence=True)
+        try:
+            run_backup(domains)
+        except click.ClickException:
+            raise
+        except Exception as error:
+            if not managed:
+                raise
+            raise click.ClickException(str(error)) from error
         return
 
     # Do periodic backups
@@ -819,20 +939,6 @@ def backup_cmd(
         )
         time.sleep(offset.timeout)
     else:
-        # Validate mutually exclusive options: --start and --offset
-        if offset is not None:
-            raise click.UsageError(
-                "Options '--start' and '--offset' cannot be used together. "
-                "Choose one. By default, --offset is used."
-            )
-
-        # If --start is specified, period must be at least daily
-        if period.timeout < c.BackupPeriod.D1.timeout:
-            raise click.UsageError(
-                "The '--start' option requires the period to be at "
-                "least 1 day (1d)."
-            )
-
         start_sec = start.tm_hour * 3600 + start.tm_min * 60 + start.tm_sec
         now_ts = time.time()
         now = time.localtime(now_ts)
@@ -858,14 +964,16 @@ def backup_cmd(
         domains = _domains_for_backup(name, exclude_name)
 
         click.secho(f"Backup started at {time.strftime('%Y-%m-%d %H:%M:%S')}")
-        backuper.backup(domains, compress, encryption)
+        try:
+            run_backup(domains)
+        except Exception as error:
+            if not managed:
+                raise
+            click.echo(f"Backup cycle failed: {error}", err=True)
         click.secho(
             "Next backup at: "
             f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(next_ts))}"
         )
-
-        # Rotate old backups
-        backuper.rotate(rotate)
 
         timeout = next_ts - time.time()
         timeout = 0 if timeout < 0 else timeout

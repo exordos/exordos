@@ -318,32 +318,94 @@ genesis backup -oneshot
 
 This command will backup the current installation to the specified directory once and exit.
 
-### Compressed Backup
+### Compressed and encrypted local backups
 
-Run backup of all libvirt domains and store a compressed archive of the backup in the current directory:
+Both local drivers support gzip (`--compress` or `--compression gzip`) and
+Zstandard (`--compression zstd`). Zstandard requires GNU tar with `--zstd`
+support and the `zstd` executable on the hypervisor.
+
+With compression and `--encrypt`, Genesis packs the VM files and report into
+one compressed archive, then encrypts it. Allow temporary space for the VM
+files, the compressed archive and its encrypted copy. Without compression,
+Genesis encrypts individual VM files.
+
+Set `GEN_DEV_BACKUP_KEY` and `GEN_DEV_BACKUP_IV` in the environment for both
+backup and decryption. Use the same values for recovery. For example, create
+a Zstandard backup and restore the archive contents with the following commands.
 
 ```bash
-genesis backup --compress
+genesis backup --config /etc/genesis/backup.yaml --oneshot --compression zstd --encrypt
+genesis backup-decrypt /backups/example.tar.zst.encrypted
+tar --zstd -xf /backups/example.tar.zst
 ```
 
-### Encrypted Backup
+For gzip, decrypt the `.tar.gz.encrypted` file and extract the result with
+`tar -xzf`. For older archives containing individually encrypted files,
+extract the archive first and run `genesis backup-decrypt` on each VM directory.
 
-Run backup of all libvirt domains and store an encrypted archive of the backup in the current directory:
+### Recovering interrupted QCOW backups
 
-NOTE: It works only with `--compress` flag
+Both local and S3 QCOW drivers reserve the snapshot name `backup_snap` (or
+`snapshot_name` from the driver configuration). A host lock serializes Genesis
+backup cycles. Before copying a VM, Genesis checks libvirt snapshot metadata,
+commits any active backup overlays to their original disks and verifies the
+pivot before removing temporary files and metadata. If the VM is offline with
+an attached overlay, or the backing chain cannot be verified, the backup fails
+and the overlay is preserved. Inspect the disk chain before retrying.
+A failed periodic QCOW cycle skips rotation and retries at the next scheduled time.
 
-You need to set the environment variables `GEN_DEV_BACKUP_KEY` and `GEN_DEV_BACKUP_IV` to encrypt the backup. The key and IV must be greater or equal to 6 bytes and less or equal to 16 bytes.
+### Scheduled ZFS backups
+
+On the libvirt hypervisor, use the [example configuration](data/backups/zfs-local.yaml)
+with `genesis backup --config /etc/genesis/backup.yaml`. The `backup` section
+accepts `period`, `start`, `rotate`, `compression` (`gzip` or `zstd` for local
+drivers), and `encrypt` (boolean). Supply encryption variables through a
+systemd `EnvironmentFile` drop-in when running as a service.
+Command-line options override the YAML
+settings. Set `start` as a quoted `HH:MM:SS` string in the host's local time and
+use a period of at least `1d`. For a one-time run, add `--oneshot`.
+
+Use `LocalZFSBackuper` with a dedicated local backup directory or
+`S3ZFSBackuper` with the endpoint, credentials, bucket, and a dedicated `host`
+prefix. The S3 credentials need upload and object-read permissions for sizes.
+S3 rotation also requires permission to list the bucket prefix and delete objects.
+Set `rotate` explicitly in the S3 configuration to enable deletion.
+On versioned buckets, rotation removes current objects from the listing. Configure
+a bucket lifecycle policy separately to expire older versions if needed.
+
+Reserve the configured `snapshot_name` (default `backup`) for Genesis on each
+selected zvol. Genesis removes any exact matching snapshot left by an interrupted
+run before creating a new one. A lock prevents concurrent Genesis ZFS backups on
+the same hypervisor. Snapshots are atomic within each pool. The ZFS drivers
+back up zvol disks and save the libvirt XML.
+A VM with a different disk source fails validation. ISO devices are skipped.
+
+A completed copy contains `backup.json` at its root, including inside a compressed
+local archive. For S3, the report is uploaded after the other objects. It lists
+the backed-up VMs, start and finish times, duration in seconds, and sizes of the
+stored VM XML and disk streams in bytes before archive compression. The report
+has an overall byte count and UTC timestamps. Directories and archives with
+`.partial` in their names are unpublished. A failed or empty run does not
+publish a report.
+
+Local and S3 ZFS rotation retain the newest `rotate` runs, including old and
+incomplete runs. This means repeated failures can rotate out a successful copy.
+Set `rotate: 0` to disable rotation. One-shot runs do not invoke rotation.
+
+To run backups as a system service, install Genesis on the hypervisor and copy
+the example configuration and [systemd unit](data/backups/genesis-backup.service):
+
 ```bash
-export GEN_DEV_BACKUP_KEY=secret_key
-export GEN_DEV_BACKUP_IV=secret_iv
-
-genesis backup --compress --encrypt
+sudo install -D -m 600 data/backups/zfs-local.yaml /etc/genesis/backup.yaml
+sudo install -m 644 data/backups/genesis-backup.service /etc/systemd/system/genesis-backup.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now genesis-backup.service
+sudo journalctl -u genesis-backup.service -f
 ```
 
-For decryption, use the `genesis backup-decrypt` command.
-```bash
-genesis backup-decrypt backup.tar.gz.encrypted
-```
+If Genesis is installed outside `/usr/local/bin`, override the unit's
+`ExecStart` with the installed absolute path. Restart the service after
+editing `backup.yaml`.
 
 ### Restore backups
 

@@ -25,9 +25,33 @@ from genesis_devtools.backup import base
 from genesis_devtools.backup import qcow
 from genesis_devtools.backup import zfs as zfs_backup
 from genesis_devtools import logger as logger_base
-from genesis_devtools.infra.libvirt import libvirt
 from genesis_devtools import utils
 from genesis_devtools import constants as c
+
+
+def _publish_archive(
+    directory: str,
+    destination: str,
+    compression: str,
+    encryption: base.EncryptionCreds | None,
+) -> str:
+    """Publish the archive only after compression and encryption succeed."""
+    suffix = {"gzip": ".tar.gz", "zstd": ".tar.zst"}[compression]
+    staging = os.path.dirname(directory)
+    archive = os.path.join(staging, os.path.basename(directory) + suffix)
+    if compression == "zstd":
+        subprocess.run(
+            ["tar", "--zstd", "-cf", archive, "-C", directory, "."],
+            check=True,
+        )
+    else:
+        utils.compress_dir(directory, staging)
+    if encryption:
+        utils.encrypt_file(archive, encryption.key, encryption.iv)
+        archive += c.ENCRYPTED_EXTENSION
+        suffix += c.ENCRYPTED_EXTENSION
+    os.replace(archive, destination + suffix)
+    return destination + suffix
 
 
 class LocalQcowBackuper(qcow.AbstractQcowBackuper):
@@ -111,27 +135,24 @@ class LocalQcowBackuper(qcow.AbstractQcowBackuper):
         domains: tp.List[str],
         compress: bool = False,
         encryption: base.EncryptionCreds | None = None,
+        compression: str = "gzip",
     ) -> None:
         os.makedirs(backup_path, exist_ok=True)
 
-        self.backup_domains(backup_path, domains, encryption)
-
         if not compress:
+            self.backup_domains(backup_path, domains, encryption)
             return
 
-        self._logger.info(f"Compressing {backup_path}")
-        compressed_backup_path = f"{backup_path}{self.COMPRESS_SUFFIX}"
-        compress_directory = os.path.dirname(backup_path)
+        directory = os.path.join(backup_path, "data")
+        os.mkdir(directory, mode=0o700)
         try:
-            utils.compress_dir(backup_path, compress_directory)
-        except Exception:
-            self._logger.error(f"Compression of {backup_path} failed")
-            if os.path.exists(compressed_backup_path):
-                os.remove(compressed_backup_path)
-            return
-
-        self._logger.info(f"Compression of {backup_path} done")
-        shutil.rmtree(backup_path)
+            self.backup_domains(directory, domains)
+            archive = _publish_archive(
+                directory, backup_path, compression, encryption
+            )
+            self._logger.info(f"Backup published: {archive}")
+        finally:
+            shutil.rmtree(backup_path)
 
     def _terminate_backup_process(self, backup_process: mp.Process) -> None:
         """Terminate the backup process and wait for it to terminate."""
@@ -143,58 +164,29 @@ class LocalQcowBackuper(qcow.AbstractQcowBackuper):
             self._logger.error("Backup process timed out!")
             backup_process.kill()
 
-    def _snapshot_path(self, disk_path: str) -> str:
-        return ".".join(disk_path.split(".")[:-1]) + f".{self._snapshot_name}"
+            backup_process.join()
 
     def _cleanup_after_failure(
         self, domains: tp.Collection[str], backup_path: str
     ) -> None:
-        # Remove the backup directory to free up space
-        shutil.rmtree(backup_path)
-        compressed_backup_path = f"{backup_path}{self.COMPRESS_SUFFIX}"
-        if os.path.exists(compressed_backup_path):
-            os.remove(compressed_backup_path)
-
-        # Merge snapshots and delete them
+        try:
+            shutil.rmtree(backup_path)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            self._logger.error(f"Failed to remove {backup_path}: {error}")
         for domain in domains:
-            disks = libvirt.get_domain_disks(domain)
-
-            if len(disks) == 0:
-                self._logger.warn(f"No disks found for domain {domain}")
-                continue
-
-            snapshot_path = disks[0]
-
-            if os.path.exists(snapshot_path):
-                # Find the original disk
-                for disk_format in ("raw", "qcow2"):
-                    disk_path = (
-                        ".".join(disks[0].split(".")[:-1]) + disk_format
-                    )
-                    if os.path.exists(disk_path):
-                        break
-                else:
-                    self._logger.error(
-                        "The original disk hasn't been found for domain "
-                        f"{domain}"
-                    )
-                    continue
-
-                try:
-                    libvirt.merge_snapshot(domain, disk_path, snapshot_path)
-                    os.remove(snapshot_path)
-                    libvirt.delete_snapshot(domain, self._snapshot_name)
-                except Exception:
-                    self._logger.error(
-                        f"Failed to merge snapshot {snapshot_path} "
-                        f"for domain {domain}"
-                    )
+            try:
+                self._finish_snapshot(domain)
+            except Exception as error:
+                self._logger.error(f"Snapshot recovery failed for {domain}: {error}")
 
     def backup(
         self,
         domains: tp.Collection[str],
         compress: bool = False,
         encryption: base.EncryptionCreds | None = None,
+        compression: str = "gzip",
         **kwargs: tp.Any,
     ) -> None:
         """Backup the specified domains.
@@ -207,45 +199,42 @@ class LocalQcowBackuper(qcow.AbstractQcowBackuper):
             **kwargs: Additional keyword arguments.
         """
         backup_path = utils.backup_path(self._backup_dir)
-        os.makedirs(backup_path, exist_ok=True)
+        os.makedirs(backup_path, mode=0o700)
 
         # TODO(akremenetsky): Do check if the potential backup size is
         # less than the free disk space
 
         free_gb = shutil.disk_usage(backup_path).free >> c.GB_SHIFT
         if free_gb < self._min_free_disk_space_gb:
-            self._logger.error(
+            os.rmdir(backup_path)
+            raise RuntimeError(
                 f"Unable to start backup due to low disk space {free_gb} GB",
             )
-            return
 
         # Run the actual backup process in another process.
         # The current process will track the free disk space.
         backup_process = mp.Process(
             target=self._do_backup,
-            args=(backup_path, domains, compress, encryption),
+            args=(backup_path, domains, compress, encryption, compression),
             daemon=True,
         )
         backup_process.start()
 
-        # Track the minimum free disk space
-        # If this threshold is reached, the backup process is stopped
-        while True:
-            backup_process.join(2)
-            if backup_process.exitcode is not None:
-                break
-
-            # Track disk space
-            free_gb = shutil.disk_usage(backup_path).free >> c.GB_SHIFT
-            if free_gb < self._min_free_disk_space_gb:
+        try:
+            while backup_process.is_alive():
+                backup_process.join(2)
+                if not backup_process.is_alive():
+                    break
+                free_gb = shutil.disk_usage(self._backup_dir).free >> c.GB_SHIFT
+                if free_gb < self._min_free_disk_space_gb:
+                    raise RuntimeError(f"Backup stopped due to low space ({free_gb} GB)")
+            if backup_process.exitcode:
+                raise RuntimeError("Local backup process failed")
+        except BaseException:
+            if backup_process.is_alive():
                 self._terminate_backup_process(backup_process)
-                self._cleanup_after_failure(domains, backup_path)
-
-                # _resume_domains(domains)
-                self._logger.error(
-                    f"Backup process stopped due to low disk space ({free_gb} GB)",
-                )
-                return
+            self._cleanup_after_failure(domains, backup_path)
+            raise
 
         self._logger.info("Backup finished")
 
@@ -295,14 +284,14 @@ class LocalZFSBackuper(zfs_backup.AbstractZfsBackuper):
         logger: logger_base.AbstractLogger | None = None,
     ) -> None:
         super().__init__(snapshot_name=snapshot_name, logger=logger)
-        self._backup_dir = backup_dir
+        self._backup_dir = os.path.expanduser(backup_dir)
 
     def _save_volume_to_backup(
         self,
         volume: str,
         backup_path: str,
         encryption: base.EncryptionCreds | None = None,
-    ) -> None:
+    ) -> int:
         disk_name = os.path.basename(volume) + ".raw"
         target_path = os.path.join(backup_path, disk_name)
 
@@ -322,6 +311,8 @@ class LocalZFSBackuper(zfs_backup.AbstractZfsBackuper):
             utils.encrypt_file(target_path, encryption.key, encryption.iv)
             os.remove(target_path)
             self._logger.info(f"Encryption of {target_path} done")
+            target_path += self.ENCRYPTED_SUFFIX
+        return os.path.getsize(target_path)
 
     def backup_domain_spec(
         self,
@@ -329,80 +320,95 @@ class LocalZFSBackuper(zfs_backup.AbstractZfsBackuper):
         domain_backup_path: str,
         domain_filename: str = "domain.xml",
         encryption: base.EncryptionCreds | None = None,
-    ) -> None:
+    ) -> int:
         os.makedirs(domain_backup_path, exist_ok=True)
 
         domain_path = os.path.join(domain_backup_path, domain_filename)
-        with open(domain_path, "w") as f:
+        with open(domain_path, "w", encoding="utf-8") as f:
             f.write(domain_spec)
 
         if encryption:
             utils.encrypt_file(domain_path, encryption.key, encryption.iv)
             os.remove(domain_path)
             self._logger.info(f"Encryption of {domain_backup_path} done")
+            domain_path += self.ENCRYPTED_SUFFIX
+        return os.path.getsize(domain_path)
 
     def backup_domain_disks(
         self,
         volumes: tp.Collection[str],
         domain_backup_path: str,
         encryption: base.EncryptionCreds | None = None,
-    ) -> None:
-        os.makedirs(domain_backup_path, exist_ok=True)
-        for volume in volumes:
+    ) -> int:
+        return sum(
             self._save_volume_to_backup(volume, domain_backup_path, encryption)
+            for volume in volumes
+        )
 
     def backup(
         self,
         domains: tp.Collection[str],
         compress: bool = False,
         encryption: base.EncryptionCreds | None = None,
+        compression: str = "gzip",
         **kwargs: tp.Any,
-    ) -> None:
-        backup_path = utils.backup_path(self._backup_dir)
-        os.makedirs(backup_path, exist_ok=True)
-
-        self.backup_domains(backup_path, list(domains), encryption)
-
-        if not compress:
-            return
-
-        self._logger.info(f"Compressing {backup_path}")
-        compressed_backup_path = (
-            f"{backup_path}{qcow.AbstractQcowBackuper.COMPRESS_SUFFIX}"
-        )
-        compress_directory = os.path.dirname(backup_path)
+    ) -> bool:
+        backup_path = os.path.join(self._backup_dir, zfs_backup.backup_run_name())
+        staging_path = backup_path + ".partial"
+        directory = os.path.join(staging_path, "data") if compress else staging_path
+        os.makedirs(staging_path, mode=0o700)
+        if compress:
+            os.mkdir(directory)
         try:
-            utils.compress_dir(backup_path, compress_directory)
-        except Exception:
-            self._logger.error(f"Compression of {backup_path} failed")
-            if os.path.exists(compressed_backup_path):
-                os.remove(compressed_backup_path)
-            return
+            report = self.backup_domains(
+                directory, domains, None if compress else encryption
+            )
+            if report is None:
+                return False
 
-        self._logger.info(f"Compression of {backup_path} done")
-        shutil.rmtree(backup_path)
+            report_path = os.path.join(directory, zfs_backup.REPORT_NAME)
+            with open(report_path, "wb") as report_file:
+                report_file.write(report)
+
+            if compress:
+                backup_path = _publish_archive(
+                    directory, backup_path, compression, encryption
+                )
+            else:
+                os.rename(staging_path, backup_path)
+        finally:
+            if compress:
+                shutil.rmtree(staging_path)
+        self._logger.info(f"Backup published: {backup_path}")
+        return True
 
     def rotate(self, limit: int = 5) -> None:
         if limit == 0:
             return
 
-        all_backups = [
-            os.path.join(self._backup_dir, f)
-            for f in os.listdir(self._backup_dir)
-            if qcow.AbstractQcowBackuper._backup_dir_pattern.match(f)
-        ]
+        runs: dict[str, list[str]] = {}
+        with os.scandir(self._backup_dir) as entries:
+            for entry in entries:
+                if not (entry.is_dir(follow_symlinks=False) or entry.is_file(follow_symlinks=False)):
+                    continue
+                run = entry.name
+                for suffix in (c.ENCRYPTED_EXTENSION, ".tar.gz", ".tar.zst", ".partial"):
+                    if run.endswith(suffix):
+                        run = run[:-len(suffix)]
+                if zfs_backup.RUN_NAME.fullmatch(run):
+                    runs.setdefault(run, []).append(entry.path)
 
-        all_backups.sort(key=lambda x: os.path.getctime(x))
-
-        if len(all_backups) > limit:
-            backups_to_remove = all_backups[:-limit]
-            for backup in backups_to_remove:
-                if os.path.isdir(backup):
-                    shutil.rmtree(backup)
-                elif os.path.isfile(backup):
-                    os.remove(backup)
-
-                self._logger.info(f"The backup {backup} was rotated")
+        for run in sorted(runs, reverse=True)[limit:]:
+            for path in runs[run]:
+                if os.path.isdir(path):
+                    try:
+                        os.remove(os.path.join(path, zfs_backup.REPORT_NAME))
+                    except FileNotFoundError:
+                        pass
+                    shutil.rmtree(path)
+                else:
+                    os.remove(path)
+            self._logger.info(f"Backup {run} was rotated")
 
     def cleanup(self) -> None:
         raise NotImplementedError()

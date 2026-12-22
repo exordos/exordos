@@ -156,29 +156,34 @@ class S3ZFSBackuper(zfs_backup.AbstractZfsBackuper):
         super().__init__(snapshot_name=snapshot_name, logger=logger)
         self._access_key = access_key
         self._secret_key = secret_key
+        if any(part in ("", ".", "..") for part in host.split("/")):
+            raise ValueError("S3 ZFS backups require a dedicated, non-empty host prefix")
         self._host = host
         self._bucket_name = bucket_name
         self._endpoint_url = endpoint_url
 
-    def _upload_stream(
-        self,
-        stream: tp.IO,
-        s3_path: str,
-        encryption: base.EncryptionCreds | None = None,
-    ) -> None:
-        s3_client = boto3.client(
+    def _s3_client(self):
+        return boto3.client(
             "s3",
             endpoint_url=self._endpoint_url,
             aws_access_key_id=self._access_key,
             aws_secret_access_key=self._secret_key,
         )
 
+    def _upload_stream(
+        self,
+        stream: tp.IO,
+        s3_path: str,
+        encryption: base.EncryptionCreds | None = None,
+    ) -> int:
+        s3_client = self._s3_client()
         if encryption:
             stream = utils.ReaderEncryptorIO(
                 stream, encryption.key, encryption.iv
             )
             s3_path += self.ENCRYPTED_SUFFIX
         s3_client.upload_fileobj(stream, self._bucket_name, s3_path)
+        return s3_client.head_object(Bucket=self._bucket_name, Key=s3_path)["ContentLength"]
 
     def backup_domain_spec(
         self,
@@ -186,8 +191,8 @@ class S3ZFSBackuper(zfs_backup.AbstractZfsBackuper):
         domain_backup_path: str,
         domain_filename: str = "domain.xml",
         encryption: base.EncryptionCreds | None = None,
-    ) -> None:
-        self._upload_stream(
+    ) -> int:
+        return self._upload_stream(
             io.BytesIO(domain_spec.encode("utf-8")),
             os.path.join(domain_backup_path, domain_filename),
             encryption,
@@ -198,7 +203,8 @@ class S3ZFSBackuper(zfs_backup.AbstractZfsBackuper):
         volumes: tp.Collection[str],
         domain_backup_path: str,
         encryption: base.EncryptionCreds | None = None,
-    ) -> None:
+    ) -> int:
+        total_size = 0
         for volume in volumes:
             disk_name = os.path.basename(volume) + ".raw"
             s3_path = os.path.join(domain_backup_path, disk_name)
@@ -215,7 +221,7 @@ class S3ZFSBackuper(zfs_backup.AbstractZfsBackuper):
 
             assert proc.stdout is not None
             try:
-                self._upload_stream(proc.stdout, s3_path, encryption)
+                total_size += self._upload_stream(proc.stdout, s3_path, encryption)
             finally:
                 proc.stdout.close()
                 proc.wait()
@@ -224,20 +230,66 @@ class S3ZFSBackuper(zfs_backup.AbstractZfsBackuper):
                         proc.returncode, proc.args
                     )
 
+        return total_size
+
     def backup(
         self,
         domains: tp.Collection[str],
         compress: bool = False,
         encryption: base.EncryptionCreds | None = None,
         **kwargs: tp.Any,
-    ) -> None:
-        backup_path = self._host + "/" + utils.backup_path("")
-        self.backup_domains(backup_path, list(domains), encryption)
+    ) -> bool:
+        backup_path = f"{self._host}/{zfs_backup.backup_run_name()}"
+        report = self.backup_domains(backup_path, domains, encryption)
+        if report is None:
+            return False
+
+        self._s3_client().put_object(
+            Bucket=self._bucket_name,
+            Key=f"{backup_path}/{zfs_backup.REPORT_NAME}",
+            Body=report,
+            ContentType="application/json",
+        )
+        return True
 
     def rotate(self, limit: int = 5) -> None:
-        # Nothing to do for rotation right now.
-        # It will be implemented later.
-        pass
+        if limit == 0:
+            return
+
+        client = self._s3_client()
+        paginator = client.get_paginator("list_objects_v2")
+        prefix = self._host + "/"
+        runs = []
+        for page in paginator.paginate(
+            Bucket=self._bucket_name, Prefix=prefix, Delimiter="/"
+        ):
+            for entry in page.get("CommonPrefixes", ()):
+                run_prefix = entry["Prefix"]
+                if run_prefix.startswith(prefix) and zfs_backup.RUN_NAME.fullmatch(
+                    run_prefix[len(prefix):-1]
+                ):
+                    runs.append(run_prefix)
+
+        for run_prefix in sorted(runs, reverse=True)[limit:]:
+            keys = [
+                entry["Key"]
+                for page in paginator.paginate(Bucket=self._bucket_name, Prefix=run_prefix)
+                for entry in page.get("Contents", ())
+                if entry["Key"].startswith(run_prefix)
+            ]
+            report_key = run_prefix + zfs_backup.REPORT_NAME
+            if report_key in keys:
+                client.delete_object(Bucket=self._bucket_name, Key=report_key)
+                keys.remove(report_key)
+            for start in range(0, len(keys), 1000):
+                objects = [{"Key": key} for key in keys[start:start + 1000]]
+                response = client.delete_objects(
+                    Bucket=self._bucket_name, Delete={"Objects": objects, "Quiet": True}
+                )
+                if response.get("Errors"):
+                    failed = ", ".join(error["Key"] for error in response["Errors"])
+                    raise RuntimeError(f"S3 failed to delete: {failed}")
+            self._logger.info(f"Backup {run_prefix} was rotated")
 
     def cleanup(self) -> None:
         raise NotImplementedError()

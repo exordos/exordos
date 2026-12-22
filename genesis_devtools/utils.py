@@ -42,21 +42,21 @@ def load_from_entry_point(group: str, name: str) -> tp.Any:
     raise RuntimeError(f"No class '{name}' found in entry points {group}")
 
 
-def load_driver(config_file: str, group: str = c.EP_BACKUP_DRIVERS) -> tp.Any:
-    """Load driver from configuration file."""
-    if not os.path.exists(config_file):
-        raise FileNotFoundError(f"Configuration file {config_file} not found")
-
-    with open(config_file, "r") as f:
-        config = yaml.safe_load(f)
-
+def load_driver(
+    config: str | dict, group: str = c.EP_BACKUP_DRIVERS
+) -> tp.Any:
+    if isinstance(config, str):
+        with open(config, encoding="utf-8") as config_file:
+            config = yaml.safe_load(config_file)
+    if not isinstance(config, dict):
+        raise ValueError("Backup configuration must be a mapping")
     driver = config.get("driver")
-    if driver is None:
-        raise ValueError("Driver not specified in the configuration file")
-    driver_name = tuple(driver.keys())[0]
+    if not isinstance(driver, dict) or len(driver) != 1:
+        raise ValueError("Configure exactly one backup driver")
+    driver_name, params = next(iter(driver.items()))
+    if not isinstance(params, dict):
+        raise ValueError("Backup driver parameters must be a mapping")
     driver_class = load_from_entry_point(group, driver_name)
-
-    params = driver.get(driver_name, {})
     return driver_class(**params)
 
 

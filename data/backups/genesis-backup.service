@@ -1,0 +1,16 @@
+[Unit]
+Description=Genesis scheduled virtual machine backups
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/genesis backup --config /etc/genesis/backup.yaml
+Restart=on-failure
+RestartSec=30s
+KillSignal=SIGINT
+TimeoutStopSec=2min
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

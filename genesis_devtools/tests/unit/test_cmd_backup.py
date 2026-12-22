@@ -17,11 +17,17 @@ from unittest.mock import MagicMock, patch
 
 import click
 import pytest
+from click.testing import CliRunner
 
 from genesis_devtools.cmd.cli import backup_cmd
 
 
 class TestCmdBackup:
+
+    @pytest.fixture(autouse=True)
+    def backup_context(self):
+        with click.Context(backup_cmd):
+            yield
 
     def test_oneshot_uses_local_backuper_when_no_config(
         self,
@@ -72,8 +78,10 @@ class TestCmdBackup:
         assert called_args[2] is None
 
     def test_oneshot_uses_configured_driver_when_config_path_provided(
-        self,
+        self, tmp_path,
     ) -> None:
+        config = tmp_path / "backup.yaml"
+        config.write_text("driver:\n  LocalQcowBackuper: {backup_dir: /backups}\n")
         # Arrange
         domains = ["vmX"]
         backuper_mock = MagicMock()
@@ -89,7 +97,7 @@ class TestCmdBackup:
         ) as local_backuper_ctor:
             # Act
             backup_cmd.callback(
-                config="/path/to/config.yaml",
+                config=str(config),
                 name=("vmX",),
                 exclude_name=None,
                 backup_dir=".",
@@ -104,7 +112,9 @@ class TestCmdBackup:
             )
 
         # Assert configured driver used, not local backuper
-        load_driver.assert_called_once_with("/path/to/config.yaml")
+        load_driver.assert_called_once_with(
+            {"driver": {"LocalQcowBackuper": {"backup_dir": "/backups"}}}
+        )
         local_backuper_ctor.assert_not_called()
         domains_for_backup.assert_called_once_with(
             ("vmX",), None, raise_on_domain_absence=True
@@ -299,3 +309,63 @@ class TestCmdBackup:
         # And then it attempted one backup cycle
         domains_for_backup.assert_called_with(("vmA",), None)
         backuper_mock.backup.assert_called_once_with(domains, False, None)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_delay", "expected_period", "expected_rotate"),
+    [
+        ([], 60, 86400, 7),
+        (["--start", "10:01:00", "--period", "3d", "--rotate", "0"], 120, 259200, 0),
+    ],
+)
+def test_backup_uses_yaml_schedule_unless_cli_overrides(
+    tmp_path, monkeypatch, overrides, expected_delay, expected_period, expected_rotate
+):
+    import time
+
+    config = tmp_path / "backup.yaml"
+    profile = (
+        "driver: {LocalQcowBackuper: {backup_dir: /backups}}\n"
+        'backup: {period: 1d, start: "10:00:00", rotate: 7}\n'
+    )
+    config.write_text(profile)
+    backuper = MagicMock()
+    monkeypatch.setattr("genesis_devtools.cmd.cli.utils.load_driver", lambda _: backuper)
+    monkeypatch.setattr("genesis_devtools.cmd.cli._domains_for_backup", lambda *a: ["vm"])
+    current = time.strptime("2026-01-01 09:59:00", "%Y-%m-%d %H:%M:%S")
+    monkeypatch.setattr("genesis_devtools.cmd.cli.time.localtime", lambda _: current)
+    monkeypatch.setattr("genesis_devtools.cmd.cli.time.time", lambda: 1000)
+    sleep = MagicMock(side_effect=[None, SystemExit(0)])
+    monkeypatch.setattr("genesis_devtools.cmd.cli.time.sleep", sleep)
+
+    result = CliRunner().invoke(backup_cmd, ["--config", str(config), *overrides])
+
+    assert result.exit_code == 0, result.output
+    assert [call.args for call in sleep.call_args_list] == [
+        (expected_delay,), (expected_period,)
+    ]
+    backuper.backup.assert_called_once_with(["vm"], False, None)
+    backuper.rotate.assert_called_once_with(expected_rotate)
+
+
+@pytest.mark.parametrize(
+    ("settings", "options", "message"),
+    [
+        ("{rotate: -1}", [], "non-negative integer"),
+        ("{period: 2h}", [], "Invalid backup.period"),
+        ('{start: "25:00:00"}', [], "Invalid '--start' format"),
+        ('{period: 1h, start: "03:00:00"}', [], "at least 1 day"),
+        ('{start: "03:00:00"}', ["--offset", "1h"], "cannot be used together"),
+    ],
+)
+def test_backup_rejects_invalid_yaml_schedule(tmp_path, settings, options, message):
+    config = tmp_path / "backup.yaml"
+    config.write_text(
+        "driver: {LocalQcowBackuper: {backup_dir: /backups}}\n"
+        f"backup: {settings}\n"
+    )
+    with patch("genesis_devtools.cmd.cli.utils.load_driver") as load_driver:
+        result = CliRunner().invoke(backup_cmd, ["--config", str(config), *options])
+    assert result.exit_code == 2
+    assert message in result.output
+    load_driver.assert_not_called()

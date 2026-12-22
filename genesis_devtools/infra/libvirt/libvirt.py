@@ -458,8 +458,11 @@ def destroy_net(name: str) -> None:
         pass
 
 
-def domain_xml(name: str) -> str:
-    out = subprocess.check_output(f"sudo virsh dumpxml {name}", shell=True)
+def domain_xml(name: str, inactive: bool = False) -> str:
+    command = ["sudo", "virsh", "dumpxml", name]
+    if inactive:
+        command.append("--inactive")
+    out = subprocess.check_output(command)
     return out.decode().strip()
 
 
@@ -506,20 +509,35 @@ def backup_domain(name: str, backup_path: str) -> None:
         )
 
 
+def snapshot_xml(domain: str, name: str) -> str | None:
+    names = subprocess.check_output(
+        ["sudo", "virsh", "snapshot-list", domain, "--name"], text=True
+    )
+    if name not in names.splitlines():
+        return None
+    children = subprocess.check_output(
+        ["sudo", "virsh", "snapshot-list", domain, "--from", name, "--name"],
+        text=True,
+    )
+    if children.strip():
+        raise RuntimeError(f"Snapshot {domain}/{name} has dependent snapshots")
+    return subprocess.check_output(
+        ["sudo", "virsh", "snapshot-dumpxml", domain, name], text=True
+    )
+
+
 def create_snapshot(domain: str, snap_name: str = "snapshot") -> None:
-    # Create a snapshot
     subprocess.check_output(
-        f"sudo virsh snapshot-create-as {domain} {snap_name} "
-        "--disk-only --quiesce --atomic 1>/dev/null",
-        shell=True,
+        [
+            "sudo", "virsh", "snapshot-create-as", domain, snap_name,
+            "--disk-only", "--quiesce", "--atomic",
+        ]
     )
 
 
 def delete_snapshot(domain: str, snap_name: str = "snapshot") -> None:
     subprocess.check_output(
-        f"sudo virsh snapshot-delete {domain} {snap_name} "
-        "--metadata 1>/dev/null",
-        shell=True,
+        ["sudo", "virsh", "snapshot-delete", domain, snap_name, "--metadata"]
     )
 
 
@@ -527,9 +545,10 @@ def merge_disk_snapshot(
     domain: str, device: str, disk_path: str, snapshot_path: str
 ) -> None:
     subprocess.check_output(
-        f"sudo virsh blockcommit --domain {domain} {device} --top "
-        f"{snapshot_path} --base {disk_path} --wait --pivot 1>/dev/null",
-        shell=True,
+        [
+            "sudo", "virsh", "blockcommit", "--domain", domain, device,
+            "--top", snapshot_path, "--base", disk_path, "--wait", "--pivot",
+        ]
     )
 
 

@@ -16,8 +16,40 @@
 from __future__ import annotations
 
 import os
+import fcntl
+from contextlib import contextmanager
 import abc
 import typing as tp
+
+
+LOCK_PATH = "/run/lock/genesis-backup.lock"
+
+
+class BackupLockError(RuntimeError):
+    pass
+
+
+@contextmanager
+def backup_lock():
+    """Serialize backup cycles across drivers and users on this host."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    try:
+        lock_fd = os.open(LOCK_PATH, flags)
+    except FileNotFoundError:
+        try:
+            lock_fd = os.open(LOCK_PATH, flags | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError:
+            lock_fd = os.open(LOCK_PATH, flags)
+        else:
+            os.fchmod(lock_fd, 0o644)
+    with os.fdopen(lock_fd, "rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise BackupLockError(
+                "Another backup is running on this host"
+            ) from error
+        yield
 
 
 class EncryptionCreds(tp.NamedTuple):
@@ -74,7 +106,7 @@ class AbstractBackuper(abc.ABC):
         compress: bool = False,
         encryption: EncryptionCreds | None = None,
         **kwargs: tp.Any,
-    ) -> None:
+    ) -> bool | None:
         """Backup the specified domains.
 
         Args:

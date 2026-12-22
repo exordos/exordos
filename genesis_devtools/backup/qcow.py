@@ -20,6 +20,7 @@ import re
 import abc
 import typing as tp
 import time
+import xml.etree.ElementTree as ET
 
 import prettytable
 
@@ -49,7 +50,98 @@ class AbstractQcowBackuper(base.AbstractBackuper):
         self._snapshot_name = snapshot_name
 
     def _snapshot_path(self, disk_path: str) -> str:
-        return ".".join(disk_path.split(".")[:-1]) + f".{self._snapshot_name}"
+        return os.path.splitext(disk_path)[0] + "." + self._snapshot_name
+
+    @staticmethod
+    def _disk_map(root: ET.Element) -> dict[str, ET.Element]:
+        return {
+            disk.find("target").attrib["dev"]: disk
+            for disk in root.findall("./devices/disk")
+            if disk.get("device", "disk") == "disk"
+        }
+
+    def _finish_snapshot(
+        self,
+        domain: str,
+        backup_path: str | None = None,
+        encryption: base.EncryptionCreds | None = None,
+    ) -> None:
+        """Resume interrupted pivots using the original libvirt disk map."""
+        xml = libvirt.snapshot_xml(domain, self._snapshot_name)
+        if xml is None:
+            if backup_path is not None:
+                raise RuntimeError(f"Missing snapshot metadata for {domain}")
+            return
+
+        snapshot = ET.fromstring(xml)
+        original = self._disk_map(snapshot.find("domain"))
+        external = snapshot.findall("./disks/disk[@snapshot='external']")
+        if not external or snapshot.findtext("state") != "disk-snapshot":
+            raise RuntimeError(f"Unexpected snapshot type for {domain}")
+
+        overlays = {}
+        for disk in external:
+            target = disk.attrib["name"]
+            base_path = original[target].find("source").attrib["file"]
+            overlay = disk.find("source").attrib["file"]
+            if overlay != self._snapshot_path(base_path) or overlay == base_path:
+                raise RuntimeError(f"Unexpected overlay for {domain}/{target}")
+            overlays[target] = (base_path, overlay)
+
+        current = self._disk_map(ET.fromstring(libvirt.domain_xml(domain)))
+        errors = []
+        for target, (base_path, overlay) in overlays.items():
+            try:
+                disk = current[target]
+                source = disk.find("source").attrib["file"]
+                if source == base_path:
+                    continue
+                backing = disk.find("backingStore/source")
+                if (
+                    source != overlay
+                    or backing is None
+                    or backing.get("file") != base_path
+                    or not libvirt.is_active_domain(domain)
+                ):
+                    raise RuntimeError("Cannot confirm active overlay and base")
+                libvirt.merge_disk_snapshot(domain, target, base_path, overlay)
+            except Exception as error:
+                errors.append(f"{target}: {error}")
+
+        if errors:
+            raise RuntimeError(f"Cannot finish {domain} snapshot: {errors}")
+
+        # A successful blockcommit alone is insufficient after a partial pivot.
+        live = ET.fromstring(libvirt.domain_xml(domain))
+        current = self._disk_map(live)
+        config = ET.fromstring(libvirt.domain_xml(domain, inactive=True))
+        referenced = {
+            os.path.realpath(source.attrib["file"])
+            for root in (live, config)
+            for source in root.iter("source")
+            if "file" in source.attrib
+        }
+        for target, (base_path, overlay) in overlays.items():
+            if (
+                current[target].find("source").get("file") != base_path
+                or os.path.realpath(overlay) in referenced
+            ):
+                raise RuntimeError(f"Overlay still in use: {overlay}")
+
+        try:
+            if backup_path is not None:
+                self.backup_domain_snapshot(
+                    [base_path for base_path, _ in overlays.values()],
+                    backup_path,
+                    encryption=encryption,
+                )
+        finally:
+            for _, overlay in overlays.values():
+                try:
+                    os.remove(overlay)
+                except FileNotFoundError:
+                    pass
+            libvirt.delete_snapshot(domain, self._snapshot_name)
 
     def _backup_domain(
         self,
@@ -57,75 +149,42 @@ class AbstractQcowBackuper(base.AbstractBackuper):
         domain_backup_path: str,
         encryption: base.EncryptionCreds | None = None,
     ) -> tuple[str, str, str, str, str, str]:
-        start, end = time.monotonic(), str(None)
-        ts, te = time.strftime("%Y-%m-%d %H:%M:%S"), str(None)
-        status = "failed"
-        duration = str(None)
-
+        start = time.monotonic()
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        self._finish_snapshot(domain)
         domain_spec = libvirt.domain_xml(domain)
+        devices = self._disk_map(ET.fromstring(domain_spec))
+        disks = []
+        for target, disk in devices.items():
+            source = disk.find("source")
+            path = source.get("file") if source is not None else None
+            if not path or path.endswith("." + self._snapshot_name):
+                raise RuntimeError(f"Unexpected disk source for {domain}/{target}")
+            disks.append(path)
+        if not disks:
+            raise RuntimeError(f"No disks found for domain {domain}")
+
         self.backup_domain_spec(
-            domain_spec,
-            domain_backup_path,
-            encryption=encryption,
+            domain_spec, domain_backup_path, encryption=encryption
         )
-
-        disks = libvirt.get_domain_disks(domain)
-
-        if len(disks) == 0:
-            self._logger.error(f"No disks found for domain {domain}")
-            return domain, ts, te, duration, "0", status
-
-        # If the domain is active, create a snapshot to have an ability
-        # to copy disks for running domain.
-        if libvirt.is_active_domain(domain):
-            libvirt.create_snapshot(domain, self._snapshot_name)
-            has_snapshot = True
-        else:
-            has_snapshot = False
-
+        active = libvirt.is_active_domain(domain)
+        copied = False
         try:
-            # Copy disks
+            if active:
+                libvirt.create_snapshot(domain, self._snapshot_name)
             self.backup_domain_disks(
-                disks,
-                domain_backup_path,
-                encryption=encryption,
+                disks, domain_backup_path, encryption=encryption
             )
-
-            status = "success"
+            copied = True
         finally:
-            if has_snapshot:
-                for i, disk in enumerate(disks):
-                    device = "vd" + chr(ord("a") + i)
-                    snapshot_path = self._snapshot_path(disk)
-                    libvirt.merge_disk_snapshot(
-                        domain, device, disk, snapshot_path
-                    )
-
-                # Copy snapshot
-                self.backup_domain_snapshot(
-                    disks,
-                    domain_backup_path,
-                    encryption=encryption,
+            if active:
+                self._finish_snapshot(
+                    domain, domain_backup_path if copied else None, encryption
                 )
 
-                for disk in disks:
-                    snapshot_path = self._snapshot_path(disk)
-                    os.remove(snapshot_path)
-                libvirt.delete_snapshot(domain, self._snapshot_name)
-            end = time.monotonic()
-            duration = f"{end - start:.2f}"
-            self._logger.info(
-                f"Backup of {domain} done with status {status} ({duration} s)"
-            )
-
-        total_size = 0
-        for disk in disks:
-            total_size += os.path.getsize(disk)
-
-        size = utils.human_readable_size(total_size)
+        size = utils.human_readable_size(sum(os.path.getsize(d) for d in disks))
         te = time.strftime("%Y-%m-%d %H:%M:%S")
-
-        return domain, ts, te, duration, size, status
+        return domain, ts, te, f"{time.monotonic() - start:.2f}", size, "success"
 
     @abc.abstractmethod
     def backup_domain_spec(
@@ -172,6 +231,7 @@ class AbstractQcowBackuper(base.AbstractBackuper):
             "status",
         ]
 
+        failed = []
         for domain in domains:
             domain_backup_path = os.path.join(backup_path, domain)
 
@@ -182,6 +242,7 @@ class AbstractQcowBackuper(base.AbstractBackuper):
                     encryption=encryption,
                 )
             except Exception as e:
+                failed.append(domain)
                 self._logger.error(f"Failed to backup domain {domain}: {e}")
                 continue
 
@@ -189,3 +250,5 @@ class AbstractQcowBackuper(base.AbstractBackuper):
 
         self._logger.info(f"Summary: {backup_path}")
         self._logger.info(table)
+        if failed or not domains:
+            raise RuntimeError(f"Incomplete QCOW backup. Failed domains: {failed}")
