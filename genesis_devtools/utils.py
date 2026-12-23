@@ -15,7 +15,10 @@
 #    under the License.
 from __future__ import annotations
 
+from contextlib import contextmanager
 import io
+import subprocess
+import tempfile
 import os
 import time
 import shutil
@@ -25,7 +28,9 @@ from importlib.metadata import entry_points
 
 import git
 import yaml
-from cryptography.hazmat.primitives import ciphers
+from cryptography.hazmat.primitives import ciphers, hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers import modes as cipher_models
 from cryptography.hazmat.primitives.ciphers import algorithms
 from cryptography.hazmat import backends as crypto_back
@@ -259,6 +264,51 @@ def compress_dir(
     shutil.make_archive(archive_base_name, compression_format, directory)
 
 
+_STREAM_HEADER = b"GENESIS-GCM-01"
+_SALT_SIZE = 32
+_RECORD_SIZE = 1024 * 1024
+_TAG_SIZE = 16
+
+
+def _file_cipher(key: bytes, iv: bytes, salt: bytes) -> AESGCM:
+    # Each file gets its own key so its record counter can start at zero.
+    kdf = HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=salt, info=_STREAM_HEADER + iv
+    )
+    return AESGCM(kdf.derive(key))
+
+
+def encrypt_stream(source, write, key: bytes, iv: bytes) -> int:
+    """Bound memory and the size of each authenticated encryption operation."""
+    salt = os.urandom(_SALT_SIZE)
+    cipher = _file_cipher(key, iv, salt)
+    write(_STREAM_HEADER + salt)
+    size = 0
+    for index in itertools.count():
+        chunk = source.read(_RECORD_SIZE)
+        # A short final record (possibly empty) authenticates the end of file.
+        final = len(chunk) < _RECORD_SIZE
+        write(cipher.encrypt(index.to_bytes(12, "big"), chunk, bytes([final])))
+        size += len(chunk)
+        if final:
+            return size
+
+
+def _decrypt_stream(infile, outfile, key: bytes, iv: bytes) -> None:
+    salt = infile.read(_SALT_SIZE)
+    cipher = _file_cipher(key, iv, salt)
+    for index in itertools.count():
+        record = infile.read(_RECORD_SIZE + _TAG_SIZE)
+        if len(record) < _TAG_SIZE:
+            raise ValueError("Truncated encrypted backup")
+        final = len(record) < _RECORD_SIZE + _TAG_SIZE
+        outfile.write(cipher.decrypt(
+            index.to_bytes(12, "big"), record, bytes([final])
+        ))
+        if final:
+            return
+
+
 def encrypt_file(
     path: str,
     key: bytes,
@@ -299,50 +349,70 @@ def encrypt_file(
         raise e
 
 
+@contextmanager
+def _decompression_sink(output, compressor):
+    if compressor is None:
+        yield output
+        return
+
+    command = [compressor, "-dc"]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output) as proc:
+        try:
+            with proc.stdin:
+                yield proc.stdin
+            if proc.wait():
+                raise ValueError(f"{compressor} decompression failed")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
 def decrypt_file(
     path: str,
     key: bytes,
     iv: bytes,
     chunk_size_kb: int = 128,
     extension: str = c.ENCRYPTED_EXTENSION,
-) -> None:
-    # Ensure that the key and iv are the correct lengths
-    # for AES (16 bytes for AES-128)
+    decompress: bool = False,
+) -> str:
     if len(key) != 16 or len(iv) != 16:
         raise ValueError("Key and IV must be 16 bytes long")
 
-    # Create a cipher object
-    cipher = ciphers.Cipher(
-        algorithms.AES(key),
-        cipher_models.CFB(iv),
-        backend=crypto_back.default_backend(),
-    )
-    chunk_size = chunk_size_kb << 10
     plain_path = path[: -len(extension)] if path.endswith(extension) else path
-    tmp_path = plain_path + ".tmp"
+    compressor = None
+    if decompress:
+        stem, suffix = os.path.splitext(plain_path)
+        compressor = {".zst": "zstd", ".gz": "gzip"}.get(suffix)
+        if compressor:
+            plain_path = stem
+        if os.path.lexists(plain_path):
+            raise FileExistsError(f"Output already exists: {plain_path}")
 
-    # Open the encrypted file and the temporary output file
-    try:
-        with open(path, "rb") as infile, open(tmp_path, "wb") as outfile:
-            # Create a decryptor object
-            decryptor = cipher.decryptor()
-
-            # Read the file in chunks and write the decrypted data to the temp file
-            while True:
-                chunk = infile.read(chunk_size)
-                if len(chunk) == 0:
-                    break
-                outfile.write(decryptor.update(chunk))
-            outfile.write(decryptor.finalize())
-    except Exception as e:
-        os.remove(tmp_path)
-        raise e
-
-    # Replace the encrypted file with the decrypted temp file
-    if plain_path == path:
-        os.replace(tmp_path, plain_path)
-    else:
-        shutil.move(tmp_path, plain_path)
+    with tempfile.NamedTemporaryFile(
+        dir=os.path.dirname(plain_path) or ".", delete=False
+    ) as output:
+        try:
+            with open(path, "rb") as infile, _decompression_sink(output, compressor) as sink:
+                if infile.read(len(_STREAM_HEADER)) == _STREAM_HEADER:
+                    _decrypt_stream(infile, sink, key, iv)
+                else:
+                    # Legacy archives and individually encrypted files use CFB.
+                    infile.seek(0)
+                    decryptor = ciphers.Cipher(
+                        algorithms.AES(key), cipher_models.CFB(iv)
+                    ).decryptor()
+                    while chunk := infile.read(chunk_size_kb << 10):
+                        sink.write(decryptor.update(chunk))
+                    sink.write(decryptor.finalize())
+            output.close()
+            if decompress:
+                os.link(output.name, plain_path)
+            else:
+                os.replace(output.name, plain_path)
+        finally:
+            if os.path.exists(output.name):
+                os.unlink(output.name)
+    return plain_path
 
 
 class ReaderEncryptorIO(io.BytesIO):

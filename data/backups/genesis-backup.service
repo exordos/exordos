@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 Type=exec
+EnvironmentFile=-/etc/genesis/backup.env
 ExecStart=/usr/local/bin/genesis backup --config /etc/genesis/backup.yaml
 Restart=on-failure
 RestartSec=30s

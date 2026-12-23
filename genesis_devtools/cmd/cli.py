@@ -23,10 +23,12 @@ import tempfile
 import ipaddress
 import fnmatch
 from contextlib import nullcontext
+from pathlib import Path
 
 import yaml
 import click
 import prettytable
+from cryptography.exceptions import InvalidTag
 
 import genesis_devtools.constants as c
 from genesis_devtools import utils
@@ -643,7 +645,23 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
         )
 
 
-@main.command("backup", help="Backup the current installation")
+def _read_backup_config(config: str) -> dict:
+    try:
+        with open(config, encoding="utf-8") as config_file:
+            profile = yaml.safe_load(config_file)
+    except (UnicodeError, yaml.YAMLError) as error:
+        raise click.UsageError(f"Invalid YAML in {config}") from error
+    except OSError as error:
+        raise click.ClickException(f"Cannot read {config}: {error.strerror}") from error
+    if not isinstance(profile, dict):
+        raise click.UsageError("Backup configuration must be a mapping")
+    return profile
+
+
+@main.group(
+    "backup", invoke_without_command=True,
+    help="Run a backup or manage completed local backups.",
+)
 @click.option(
     "--config",
     default=None,
@@ -709,7 +727,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
 @click.option(
     "--compression",
     type=click.Choice(["gzip", "zstd"]),
-    help="Create a local archive using gzip or zstd (implies --compress).",
+    help="Compress each local file using gzip or zstd (implies --compress).",
 )
 @click.option(
     "-e",
@@ -717,7 +735,7 @@ def _start_validation_type(start: str | None) -> time.struct_time | None:
     show_default=True,
     is_flag=True,
     help=(
-        "Encrypt the local archive after compression, or individual files otherwise. "
+        "Encrypt each local file after optional compression. "
         "Use environment variable to specify the encryption key "
         "and the initialization vector: "
         "GEN_DEV_BACKUP_KEY and GEN_DEV_BACKUP_IV"
@@ -770,6 +788,26 @@ def backup_cmd(
     rotate: int,
     compression: str | None = None,
 ) -> None:
+    if ctx.invoked_subcommand is not None:
+        if (
+            config is None
+            and ctx.get_parameter_source("backup_dir") is click.core.ParameterSource.DEFAULT
+            and os.path.isfile("/etc/genesis/backup.yaml")
+        ):
+            config = "/etc/genesis/backup.yaml"
+        if config is not None:
+            driver = _read_backup_config(config).get("driver")
+            if not isinstance(driver, dict) or len(driver) != 1:
+                raise click.UsageError("Configure exactly one backup driver")
+            driver_name, params = next(iter(driver.items()))
+            if driver_name not in ("LocalQcowBackuper", "LocalZFSBackuper"):
+                raise click.UsageError("This command requires a local backup driver")
+            backup_dir = params.get("backup_dir") if isinstance(params, dict) else None
+            if not isinstance(backup_dir, str) or not backup_dir:
+                raise click.UsageError("Configure backup_dir for the local backup driver")
+        ctx.obj = Path(backup_dir).expanduser()
+        return
+
     if name and exclude_name:
         raise click.UsageError(
             "Cannot specify both --name and --no/--exclude-name options at the same time."
@@ -778,15 +816,7 @@ def backup_cmd(
     profile = None
     settings = {}
     if config is not None:
-        try:
-            with open(config, encoding="utf-8") as config_file:
-                profile = yaml.safe_load(config_file)
-        except (UnicodeError, yaml.YAMLError) as error:
-            raise click.UsageError(f"Invalid YAML in {config}") from error
-        except OSError as error:
-            raise click.ClickException(f"Cannot read {config}: {error.strerror}") from error
-        if not isinstance(profile, dict):
-            raise click.UsageError("Backup configuration must be a mapping")
+        profile = _read_backup_config(config)
         settings = profile.get("backup", {})
         if not isinstance(settings, dict):
             raise click.UsageError("The backup section must be a mapping")
@@ -854,8 +884,8 @@ def backup_cmd(
     if compression is not None:
         if isinstance(backuper, (backup_s3.S3ZFSBackuper, backup_s3.S3QcowBackuper)):
             raise click.UsageError("--compression requires a local backup driver")
-        if compression == "zstd" and not (shutil.which("tar") and shutil.which("zstd")):
-            raise click.UsageError("Zstandard compression requires tar and zstd")
+        if compression == "zstd" and not shutil.which("zstd"):
+            raise click.UsageError("Zstandard compression requires zstd")
         compress = True
         archive_options["compression"] = compression
 
@@ -982,44 +1012,114 @@ def backup_cmd(
         time.sleep(timeout)
 
 
-@main.command("backup-decrypt", help="Decrypt a backup file")
-@click.argument("path", type=click.Path(exists=True))
-def bakcup_decrypt_cmd(path: str) -> None:
-    # Need to specify encryption key and initialization vector via
-    # environment variables.
-
+@backup_cmd.command("list", help="List completed local backups.")
+@click.pass_obj
+def backup_list_cmd(root: Path) -> None:
+    table = prettytable.PrettyTable([
+        "Name", "Started at (UTC)", "Duration (s)", "Size (bytes)",
+        "Compression", "Encrypted",
+    ])
     try:
-        backup_base.EncryptionCreds.validate_env()
-    except ValueError:
-        raise click.UsageError(
-            (
-                "Define environment variables GEN_DEV_BACKUP_KEY "
-                "and GEN_DEV_BACKUP_IV. "
-                "Key and IV must be greater or equal than "
-                f"{backup_base.EncryptionCreds.MIN_LEN} bytes and less or "
-                f"equal to {backup_base.EncryptionCreds.LEN} bytes."
-            )
-        )
+        for path in sorted(root.iterdir(), reverse=True):
+            if (
+                not backup_zfs.RUN_NAME.fullmatch(path.name)
+                or path.is_symlink()
+                or not path.is_dir()
+            ):
+                continue
+            try:
+                report = backup_local.read_backup_report(path)
+                encrypted = report.get("encrypted")
+                table.add_row([
+                    path.name, report.get("started_at", "?"),
+                    report.get("duration_seconds", "?"),
+                    report.get("backup_size_bytes", "?"),
+                    report.get("compression", "?") or "none",
+                    "yes" if encrypted is True else "no" if encrypted is False else "?",
+                ])
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError, yaml.YAMLError) as error:
+                click.echo(f"Skipping {path.name}: {error}", err=True)
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(table if table.rows else "No completed local backups found.")
 
-    encryption = backup_base.EncryptionCreds.from_env()
+
+@backup_cmd.command("get", help="Show the full report for a local backup.")
+@click.argument("name")
+@click.pass_obj
+def backup_get_cmd(root: Path, name: str) -> None:
+    try:
+        directory = backup_local.backup_directory(root, name)
+        report = backup_local.read_backup_report(directory)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(
+        yaml.safe_dump({**report, "name": name}, allow_unicode=True, sort_keys=False),
+        nl=False,
+    )
+
+
+@backup_cmd.command("delete", help="Permanently delete a completed local backup.")
+@click.argument("name")
+@click.pass_obj
+def backup_delete_cmd(root: Path, name: str) -> None:
+    try:
+        with backup_base.backup_lock():
+            directory = backup_local.backup_directory(root, name)
+            backup_local.read_backup_report(directory)
+            shutil.rmtree(directory)
+    except (OSError, ValueError, yaml.YAMLError, backup_base.BackupLockError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(f"Deleted backup {name}")
+
+
+@main.command("backup-decrypt", help="Decrypt a backup file or VM directory")
+@click.argument("path", type=click.Path(exists=True))
+@click.option(
+    "--env-file",
+    type=click.Path(exists=True, dir_okay=False, readable=True),
+    help="Read GEN_DEV_BACKUP_KEY and GEN_DEV_BACKUP_IV from this file.",
+)
+@click.option(
+    "--decompress", is_flag=True,
+    help="Stream .zst or .gz files to their original names after decryption.",
+)
+def backup_decrypt_cmd(path: str, env_file: str | None, decompress: bool) -> None:
+    try:
+        if env_file:
+            encryption = backup_base.EncryptionCreds.from_file(env_file)
+        else:
+            encryption = backup_base.EncryptionCreds.from_env()
+    except (OSError, ValueError) as error:
+        raise click.UsageError(str(error)) from error
 
     if os.path.isdir(path):
-        for file in os.listdir(path):
-            _path = os.path.join(path, file)
-            utils.decrypt_file(
-                _path,
-                encryption.key,
-                encryption.iv,
-            )
-            click.secho(f"The {_path} file has been decrypted.", fg="green")
-        return
+        files = sorted(
+            entry.path for entry in os.scandir(path)
+            if entry.is_file(follow_symlinks=False)
+            and entry.name.endswith(c.ENCRYPTED_EXTENSION)
+        )
+        if not files:
+            raise click.UsageError("No encrypted files in this directory")
+    else:
+        files = [path]
 
-    utils.decrypt_file(
-        path,
-        encryption.key,
-        encryption.iv,
-    )
-    click.secho(f"The {path} file has been decrypted.", fg="green")
+    for filename in files:
+        try:
+            output = utils.decrypt_file(
+                filename, encryption.key, encryption.iv, decompress=decompress
+            )
+        except InvalidTag as error:
+            raise click.ClickException(
+                f"Authentication failed for {filename}. Check credentials and file integrity."
+            ) from error
+        except (OSError, ValueError) as error:
+            raise click.ClickException(f"{filename}: {error}") from error
+        click.echo(f"Restored {output}")
 
 
 def _domains_for_backup(

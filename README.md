@@ -320,28 +320,59 @@ This command will backup the current installation to the specified directory onc
 
 ### Compressed and encrypted local backups
 
-Both local drivers support gzip (`--compress` or `--compression gzip`) and
-Zstandard (`--compression zstd`). Zstandard requires GNU tar with `--zstd`
-support and the `zstd` executable on the hypervisor.
+Local QCOW and ZFS backups keep a directory per VM. Genesis streams each
+file through optional compression and then optional encryption. Install the
+`gzip` executable for `--compress` or `--compression gzip`, or `zstd` for
+`--compression zstd`. Set `GEN_DEV_BACKUP_KEY` and `GEN_DEV_BACKUP_IV` for
+encryption and use the same values for recovery.
 
-With compression and `--encrypt`, Genesis packs the VM files and report into
-one compressed archive, then encrypts it. Allow temporary space for the VM
-files, the compressed archive and its encrypted copy. Without compression,
-Genesis encrypts individual VM files.
-
-Set `GEN_DEV_BACKUP_KEY` and `GEN_DEV_BACKUP_IV` in the environment for both
-backup and decryption. Use the same values for recovery. For example, create
-a Zstandard backup and restore the archive contents with the following commands.
-
-```bash
-genesis backup --config /etc/genesis/backup.yaml --oneshot --compression zstd --encrypt
-genesis backup-decrypt /backups/example.tar.zst.encrypted
-tar --zstd -xf /backups/example.tar.zst
+```text
+2026-12-22-03-00-00-123456/
+├── backups.yaml
+└── vm-01/
+    ├── domain.xml.zst.encrypted
+    └── root.qcow2.zst.encrypted
 ```
 
-For gzip, decrypt the `.tar.gz.encrypted` file and extract the result with
-`tar -xzf`. For older archives containing individually encrypted files,
-extract the archive first and run `genesis backup-decrypt` on each VM directory.
+The plaintext `backups.yaml` lists VM and file names, UTC timestamps, durations,
+and original and stored byte counts. ZFS input sizes count the bytes produced
+by `zfs send`. Totals exclude the report. Genesis publishes the directory
+after every VM succeeds. It cleans up interrupted staging directories marked
+by the same host on the next run. Use a dedicated backup directory per host.
+
+To manage completed local QCOW and ZFS backups, use the timestamped directory
+name shown by `backup list`.
+
+```bash
+genesis backup list
+genesis backup get 2026-12-22-03-00-00-123456
+genesis backup delete 2026-12-22-03-00-00-123456
+```
+
+These commands use `/etc/genesis/backup.yaml` if it exists, or the current
+directory otherwise. Set `--config PATH` or `--backup-dir PATH` before the
+subcommand to choose another location. The commands also read older
+`backups.json` reports. `delete` permanently removes the selected backup
+directory.
+
+To restore one image in the same directory, run:
+
+```bash
+genesis backup-decrypt --env-file /etc/genesis/backup.env --decompress root.qcow2.zst.encrypted
+```
+
+Pass a VM directory to process its encrypted files. The optional env file
+must supply both `GEN_DEV_BACKUP_KEY` and `GEN_DEV_BACKUP_IV` as one
+`NAME=value` assignment per line. Without it Genesis uses the environment.
+The optional `--decompress` flag streams gzip or Zstandard output directly
+to the restored file and refuses to overwrite existing files. Omit it to
+keep the compressed file. A ZFS `.raw` file contains a `zfs send` stream for
+`zfs receive`. Legacy encrypted tar archives restore to a `.tar` file with
+`--decompress`. This version reads both legacy CFB and new AES-GCM files.
+
+Local QCOW and ZFS backups with `compression: zstd` default to level 3
+and eight compression threads (`-3 -T8`). Set `ZSTD_CLEVEL` or
+`ZSTD_NBTHREADS` in the service environment to override either value.
 
 ### Recovering interrupted QCOW backups
 
@@ -380,13 +411,7 @@ the same hypervisor. Snapshots are atomic within each pool. The ZFS drivers
 back up zvol disks and save the libvirt XML.
 A VM with a different disk source fails validation. ISO devices are skipped.
 
-A completed copy contains `backup.json` at its root, including inside a compressed
-local archive. For S3, the report is uploaded after the other objects. It lists
-the backed-up VMs, start and finish times, duration in seconds, and sizes of the
-stored VM XML and disk streams in bytes before archive compression. The report
-has an overall byte count and UTC timestamps. Directories and archives with
-`.partial` in their names are unpublished. A failed or empty run does not
-publish a report.
+The S3 driver uploads `backup.json` after all VM objects succeed.
 
 Local and S3 ZFS rotation retain the newest `rotate` runs, including old and
 incomplete runs. This means repeated failures can rotate out a successful copy.
@@ -406,6 +431,39 @@ sudo journalctl -u genesis-backup.service -f
 If Genesis is installed outside `/usr/local/bin`, override the unit's
 `ExecStart` with the installed absolute path. Restart the service after
 editing `backup.yaml`.
+
+### Install the backup service from a source tarball
+
+Build the archive from the checkout with `tox -e backup-tarball`.
+The archive is written to `dist/genesis-backup-<version>.tar.gz`.
+Extract it on the libvirt host, enter the extracted directory and run
+`sudo python3 install.py --install`. The host needs Python 3.10 or later
+with `venv`, access to the Python package index, and `sudo`, `virsh` and
+`systemctl`. ZFS pools also require the `zfs` command.
+
+On a fresh install, select a libvirt storage pool. The installer uses the
+ZFS driver for `zfs` pools and the QCOW driver for file-based `dir`, `fs`
+and `netfs` pools. It asks for the destination, retention count and
+compression, with a daily schedule at 03:00. The pool selection sets the
+driver. On hosts with mixed disk types, review the domains to back up before
+starting the service. The installer keeps an existing
+`/etc/genesis/backup.yaml` and asks before enabling and starting the unit.
+
+The installer asks whether to encrypt backups. Enter and confirm the key and
+IV using 6–16 printable ASCII characters each. The installer stores them in
+`/etc/genesis/backup.env` with mode `0600`. Keep a secure copy for recovery.
+Running `--install` again on a managed installation updates the encryption
+setting and command wrapper, reusing existing credentials. Restart the
+service between backups to apply changes.
+
+The package is installed in `/opt/.venv_genesis`. The installer provides
+`genesis-backup`, `genesis-backup-decrypt` and `genesis-backup-list` under
+`/usr/local/bin`. For example, run `sudo genesis-backup --oneshot` for an
+immediate backup using the service configuration.
+
+From the extracted directory, run `sudo python3 install.py --uninstall`
+to stop and remove the service, virtual environment and command symlinks.
+Backup files and configuration under `/etc/genesis` are preserved.
 
 ### Restore backups
 
