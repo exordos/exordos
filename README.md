@@ -66,6 +66,19 @@ Exordos CLI bridges the gap between your local development environment and the E
 
 > **For a full overview of all commands and configuration options, visit the [documentation](https://exordos.github.io/exordos/).**
 
+## Create a compute node
+
+Request an IPv4 address and create a 20 GiB root disk and a 50 GiB data disk.
+
+```bash
+exordos cn add --project-id "$PROJECT_ID" --image ubuntu \
+  --target-ip 192.0.2.5 --disk 20 --disk 50
+```
+
+Repeat `--disk` for each disk. The first disk receives the image.
+For a single root disk, you can still use `--root-disk` (`-d`).
+The two options are mutually exclusive. Omitting both creates a 10 GiB root disk.
+
 # 💡 Contributing
 
 Contributing to the project is highly appreciated! However, some rules should be followed for successful inclusion of new changes in the project:
