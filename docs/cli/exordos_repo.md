@@ -33,6 +33,7 @@ Manage Exordos repository
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ add       Add a new repository                                               │
+│ clear     Delete all elements from repository                                │
 │ delete    Delete repository                                                  │
 │ elements  Manage repo elements                                               │
 │ list      List repositorys                                                   │
