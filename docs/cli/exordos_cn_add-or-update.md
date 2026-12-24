@@ -99,6 +99,13 @@ Add a new node or update an existing one
 
   Wait until the node is running
 
+* `timeout`:
+    * Type: positive float
+    * Default: `none`
+    * Usage: `--timeout`
+
+  Maximum seconds to wait for the node when using `--wait`. By default, the wait is unlimited.
+
 * `help`:
     * Type: boolean
     * Default: `false`
