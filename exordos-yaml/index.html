@@ -6873,6 +6873,13 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#optional-images" class="md-nav__link">
+    Optional images
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#building-from-a-custom-image-url" class="md-nav__link">
     Building from a custom image URL
   </a>
@@ -7044,6 +7051,11 @@
 <span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">configs/my-config.yaml</span>
 <span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">templates/my-template.yaml</span>
 </code></pre></div>
+<h3 id="optional-images">Optional images<a class="headerlink" href="#optional-images" title="Permanent link">#</a></h3>
+<p>An empty format string skips the image and omits it from the manifest
+template's <code>images</code> dictionary. Use <code>format: "GEN_IMG_FORMAT_EXTRA="</code> to skip
+an image by default and run <code>GEN_IMG_FORMAT_EXTRA=raw,zst exordos build .</code>
+to include it. Omitting <code>format</code> still selects <code>raw</code>.</p>
 <h3 id="building-from-a-custom-image-url">Building from a custom image URL<a class="headerlink" href="#building-from-a-custom-image-url" title="Permanent link">#</a></h3>
 <p>Use the <code>exordos_custom</code> profile to build an element from an existing disk
 image. Set the image URL and checksum in <code>override</code>:</p>

@@ -6873,6 +6873,13 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#опциональные-образы" class="md-nav__link">
+    Опциональные образы
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#сборка-из-собственного-образа-по-url" class="md-nav__link">
     Сборка из собственного образа по URL
   </a>
@@ -7031,6 +7038,12 @@
 <span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">configs/my-config.yaml</span>
 <span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">templates/my-template.yaml</span>
 </code></pre></div>
+<h3 id="опциональные-образы">Опциональные образы<a class="headerlink" href="#опциональные-образы" title="Permanent link">#</a></h3>
+<p>При пустой строке формата сборщик пропускает образ и исключает его из
+словаря <code>images</code> в шаблоне манифеста. Укажите <code>format: "GEN_IMG_FORMAT_EXTRA="</code>,
+чтобы пропускать образ по умолчанию. Для его сборки выполните
+<code>GEN_IMG_FORMAT_EXTRA=raw,zst exordos build .</code>. Если поле <code>format</code> отсутствует,
+сборщик использует <code>raw</code>.</p>
 <h3 id="сборка-из-собственного-образа-по-url">Сборка из собственного образа по URL<a class="headerlink" href="#сборка-из-собственного-образа-по-url" title="Permanent link">#</a></h3>
 <p>Для сборки элемента из готового дискового образа используйте профиль
 <code>exordos_custom</code>. Укажите URL образа и контрольную сумму в <code>override</code>:</p>
