@@ -78,14 +78,17 @@ class Image:
             try:
                 img_formats = os.environ[env_key]
             except KeyError:
-                if not img_formats:
+                if img_formats is None:
                     raise ValueError(
                         f"Image format {raw_format_str} is not found in the environment "
                         f"and no default value is provided"
                     )
 
             # Save extracted formats back to the string
-            raw_format_str = img_formats
+            raw_format_str = img_formats.strip()
+
+        if not raw_format_str:
+            return []
 
         formats = list(dict.fromkeys(f.strip() for f in raw_format_str.split(",")))
 
@@ -221,7 +224,7 @@ class Element:
             name = ", ".join([f"{i.profile}" for i in self.images])
             return f"<Element images={name}>"
 
-        return f"<Element {str(self)}>"
+        return "<Element images=[]>"
 
     def name(self, exordos_dir: pathlib.Path) -> str | None:
         with open(exordos_dir / self.manifest, "r") as f:
@@ -276,7 +279,11 @@ class Element:
     ) -> "Element":
         """Create an element from configuration."""
         image_configs = element_config.pop("images", [])
-        images = [Image.from_config(img, work_dir) for img in image_configs]
+        images = []
+        for config in image_configs:
+            image = Image.from_config(config, work_dir)
+            if image.formats:
+                images.append(image)
 
         config_configs = element_config.pop("configs", [])
         configs = [Config.from_config(config, work_dir) for config in config_configs]

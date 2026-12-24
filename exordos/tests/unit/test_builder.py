@@ -31,6 +31,42 @@ from exordos.builder import base
 from exordos.builder import builder as builder_module
 
 
+@pytest.mark.parametrize(
+    "fmt,override,expected",
+    [
+        ("", None, []),
+        ("GEN_IMG_FORMAT_EXTRA=", None, []),
+        ("GEN_IMG_FORMAT_EXTRA=qcow2", "", []),
+        ("GEN_IMG_FORMAT_EXTRA=", "raw,zst", ["raw", "zst"]),
+        ("GEN_IMG_FORMAT_EXTRA=qcow2", None, ["qcow2"]),
+    ],
+)
+def test_optional_image_format(tmp_path, monkeypatch, fmt, override, expected):
+    monkeypatch.delenv("GEN_IMG_FORMAT_EXTRA", raising=False)
+    if override is not None:
+        monkeypatch.setenv("GEN_IMG_FORMAT_EXTRA", override)
+    element = base.Element.from_config(
+        {
+            "images": [
+                {"script": "core.sh"},
+                {"script": "extra.sh", "format": fmt},
+            ]
+        },
+        tmp_path,
+    )
+    assert [image.formats for image in element.images] == (
+        [["raw"], expected] if expected else [["raw"]]
+    )
+
+
+def test_build_element_skips_disabled_image_without_manifest(simple_builder, tmp_path):
+    element = base.Element.from_config(
+        {"images": [{"script": "extra.sh", "format": ""}]}, tmp_path
+    )
+    assert simple_builder.build_element(element, tmp_path) is None
+    simple_builder._image_builder.run.assert_not_called()
+
+
 class TestBuilder:
     def test_fetch_dependency(
         self, simple_builder: builder_module.SimpleBuilder
