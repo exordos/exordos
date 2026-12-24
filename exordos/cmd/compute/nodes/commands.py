@@ -15,10 +15,12 @@
 #    under the License.
 from __future__ import annotations
 
+import ipaddress
 import time
 import uuid as sys_uuid
 
 from bazooka import exceptions as bazooka_exc
+from click import core
 import rich_click as click
 
 from exordos import constants as c
@@ -91,6 +93,19 @@ def _validate_hostname(hostname: str) -> None:
     help="Number of GiB of root disk to allocate for the node",
 )
 @click.option(
+    "--disk",
+    "disks",
+    type=click.IntRange(min=1),
+    multiple=True,
+    help="Disk size in GiB. Repeat for each disk. The first disk receives "
+    "--image. Cannot be combined with --root-disk.",
+)
+@click.option(
+    "--target-ip",
+    type=ipaddress.IPv4Address,
+    help="Requested IPv4 address on the default network",
+)
+@click.option(
     "-i",
     "--image",
     type=str,
@@ -138,6 +153,8 @@ def add_cmd(
     cores: int,
     ram: int,
     root_disk: int,
+    disks: tuple[int, ...],
+    target_ip: ipaddress.IPv4Address | None,
     image: str,
     name: str,
     description: str,
@@ -145,6 +162,9 @@ def add_cmd(
     wait: bool,
     output: str,
 ) -> None:
+    if disks and ctx.get_parameter_source("root_disk") != core.ParameterSource.DEFAULT:
+        raise click.UsageError("--root-disk and --disk cannot be used together.")
+
     client = base_client.get_user_api_client(ctx.obj.auth_data)
     if uuid is None:
         uuid = sys_uuid.uuid4()
@@ -155,12 +175,22 @@ def add_cmd(
         "ram": ram,
         "name": name,
         "description": description,
-        "disk_spec": {
-            "kind": "root_disk",
-            "size": root_disk,
-            "image": image,
-        },
     }
+    if disks:
+        data["disk_spec"] = {
+            "kind": "disks",
+            "disks": [
+                {"size": disks[0], "image": image},
+                *(
+                    {"size": size, "label": f"disk-{index}"}
+                    for index, size in enumerate(disks[1:], start=1)
+                ),
+            ],
+        }
+    else:
+        data["disk_spec"] = {"kind": "root_disk", "size": root_disk, "image": image}
+    if target_ip is not None:
+        data["default_network"] = {"target_ipv4": str(target_ip)}
     if hostname is not None:
         _validate_hostname(hostname)
         data["hostname"] = hostname

@@ -72,6 +72,55 @@ def test_info_cmd_node_not_placed(details: dict) -> None:
     assert "Hypervisor" not in result.output
 
 
+def test_add_cmd_sets_target_ip_and_disks() -> None:
+    result, add_entity = _invoke_add(
+        commands.add_cmd,
+        ["--target-ip", "192.0.2.5", "--disk", "15", "--disk", "30", "--disk", "30"],
+    )
+
+    assert result.exit_code == 0, result.output
+    data = add_entity.call_args.args[2]
+    assert data["default_network"] == {"target_ipv4": "192.0.2.5"}
+    assert data["disk_spec"] == {
+        "kind": "disks",
+        "disks": [
+            {"size": 15, "image": "ubuntu"},
+            {"size": 30, "label": "disk-1"},
+            {"size": 30, "label": "disk-2"},
+        ],
+    }
+
+
+@pytest.mark.parametrize("args, size", [([], 10), (["--root-disk", "25"], 25)])
+def test_add_cmd_preserves_root_disk(args, size) -> None:
+    result, add_entity = _invoke_add(commands.add_cmd, args)
+
+    assert result.exit_code == 0, result.output
+    data = add_entity.call_args.args[2]
+    assert "default_network" not in data
+    assert data["disk_spec"] == {"kind": "root_disk", "size": size, "image": "ubuntu"}
+
+
+@pytest.mark.parametrize("option", ["--root-disk", "-d"])
+def test_add_cmd_rejects_conflicting_disk_options(option) -> None:
+    result, add_entity = _invoke_add(commands.add_cmd, [option, "10", "--disk", "20"])
+
+    assert result.exit_code == 2
+    assert "--root-disk" in result.output
+    assert "--disk" in result.output
+    add_entity.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "args", [["--target-ip", "bad"], ["--target-ip", "::1"], ["--disk", "0"]]
+)
+def test_add_cmd_rejects_invalid_node_options(args) -> None:
+    result, add_entity = _invoke_add(commands.add_cmd, args)
+
+    assert result.exit_code == 2
+    add_entity.assert_not_called()
+
+
 def test_add_cmd_sets_hostname() -> None:
     result, add_entity = _invoke_add(commands.add_cmd, ["--hostname", "node-1"])
 

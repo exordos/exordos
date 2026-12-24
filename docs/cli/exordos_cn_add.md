@@ -53,6 +53,20 @@ Add a new node to the Exordos installation
 
   Number of GiB of root disk to allocate for the node
 
+* `disks`:
+    * Type: integer range
+    * Default: `sentinel.unset`
+    * Usage: `--disk`
+
+  Disk size in GiB. Repeat for each disk. The first disk receives --image. Cannot be combined with --root-disk.
+
+* `target_ip`:
+    * Type: IPv4Address
+    * Default: `sentinel.unset`
+    * Usage: `--target-ip`
+
+  Requested IPv4 address on the default network
+
 * `image` (REQUIRED):
     * Type: text
     * Default: `sentinel.unset`
@@ -120,6 +134,8 @@ Add a new node to the Exordos installation
 │    --cores        -c  INTEGER                 Number of cores to allocate for the node [default: 1]                                                                                                                                                                                                      │
 │    --ram          -r  INTEGER                 Amount of RAM in Mb to allocate for the node [default: 1024]                                                                                                                                                                                               │
 │    --root-disk    -d  INTEGER                 Number of GiB of root disk to allocate for the node [default: 10]                                                                                                                                                                                          │
+│    --disk             INTEGER RANGE [x>=1]    Disk size in GiB. Repeat for each disk. The first disk receives --image. Cannot be combined with --root-disk.                                                                                                                                              │
+│    --target-ip        IPV4ADDRESS             Requested IPv4 address on the default network                                                                                                                                                                                                              │
 │ *  --image        -i  TEXT                    Name of the image to deploy [required]                                                                                                                                                                                                                     │
 │    --name         -n  TEXT                    Name of the node                                                                                                                                                                                                                                           │
 │    --description  -D  TEXT                    Description of the node                                                                                                                                                                                                                                    │
